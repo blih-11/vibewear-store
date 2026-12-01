@@ -1,10 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
-import { createOrder, verifyPayment } from '../lib/api';
+import { createOrder, verifyPayment, fetchShipping } from '../lib/api';
 import { useCurrency } from '../context/CurrencyContext';
 import { useAuth } from '../context/AuthContext';
 import { getGuestId } from '../lib/guestId';
+
+// Instagram ordering is hidden for now. Set to true to bring the Instagram button back.
+const SHOW_INSTAGRAM = false;
 
 const WHATSAPP_NUMBER = '233203724311';
 const INSTAGRAM_USERNAME = 'vibewear_';
@@ -58,6 +61,28 @@ function OptionRow({ selected, disabled, onClick, children }) {
   );
 }
 
+// ── Shipping weight tiers ─────────────────────────────────────────────────
+// Prices are set in the admin panel (Shipping tab) and loaded from the server.
+// If the server can't be reached, these fallback prices (₵5 per kg) are used so
+// checkout never breaks.
+const FALLBACK_SHIPPING = {
+  tiers: [2, ...Array.from({ length: 16 }, (_, i) => 2.5 + i * 0.5), ...Array.from({ length: 10 }, (_, i) => 11 + i)]
+    .map(maxKg => ({ maxKg, price: maxKg * 5 })),
+  freeShippingThreshold: 200,
+};
+
+// Turns the server's [{ maxKg, price }] into dropdown options with labels.
+const fmtKg = (n) => (Number.isInteger(n) ? n.toFixed(1) : n.toFixed(2));
+const buildTiers = (tiers) =>
+  [...tiers]
+    .sort((a, b) => a.maxKg - b.maxKg)
+    .map((t, i) => ({
+      id: String(t.maxKg),
+      kg: t.maxKg,
+      price: Number(t.price),
+      label: i === 0 ? `0.50kg - ${fmtKg(t.maxKg)}kg` : `${fmtKg(t.maxKg)}kg`,
+    }));
+
 export default function Checkout() {
   const navigate = useNavigate();
   const { cartItems, cartTotal, clearCart } = useCart();
@@ -67,20 +92,46 @@ export default function Checkout() {
   const itemCount   = cartItems.reduce((s, i) => s + i.quantity, 0);
 
   // ── Weight-based shipping ─────────────────────────────────────────────────
-  // Rate: ₵5 per kg, based on each product's admin-set weight (defaults to
-  // 0.3kg for anything not yet weighed). Free shipping still kicks in above
-  // ₵200 subtotal.
-  const SHIPPING_RATE_PER_KG = 5;
-  const FREE_SHIPPING_THRESHOLD = 200;
+  // Each product has an admin-set weight (0.3kg if not yet weighed). The cart's
+  // total weight picks a weight range, and that range's price (set in the admin
+  // Shipping tab) is the shipping fee. The customer can pick another range.
   const DEFAULT_ITEM_WEIGHT_KG = 0.3;
 
   const totalWeightKg = cartItems.reduce(
     (sum, i) => sum + (Number(i.weight) > 0 ? Number(i.weight) : DEFAULT_ITEM_WEIGHT_KG) * i.quantity,
     0
   );
-  const shippingFee = cartTotal >= FREE_SHIPPING_THRESHOLD
-    ? 0
-    : Math.round(totalWeightKg * SHIPPING_RATE_PER_KG * 100) / 100;
+
+  const [shippingConfig, setShippingConfig] = useState(FALLBACK_SHIPPING);
+  const [shippingReady, setShippingReady] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    fetchShipping()
+      .then(res => {
+        if (cancelled) return;
+        if (res?.success && res.tiers?.length) {
+          setShippingConfig({ tiers: res.tiers, freeShippingThreshold: Number(res.freeShippingThreshold) || 0 });
+        }
+      })
+      .catch(() => {})                              // keep the fallback prices
+      .finally(() => { if (!cancelled) setShippingReady(true); });
+    return () => { cancelled = true; };
+  }, []);
+
+  const shippingTiers = buildTiers(shippingConfig.tiers);
+  // The dropdown starts on the smallest range that fits the cart.
+  const autoTier = shippingTiers.find(t => t.kg >= totalWeightKg) || shippingTiers[shippingTiers.length - 1];
+  const [tierId, setTierId] = useState(null);
+  const [shipOpen, setShipOpen] = useState(false);
+  const shipRef = useRef(null);
+  useEffect(() => {
+    const close = (e) => { if (shipRef.current && !shipRef.current.contains(e.target)) setShipOpen(false); };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, []);
+  const tier = shippingTiers.find(t => t.id === tierId) || autoTier;
+  const isFreeShipping = shippingConfig.freeShippingThreshold > 0 && cartTotal >= shippingConfig.freeShippingThreshold;
+  const shippingFee = isFreeShipping ? 0 : tier.price;
 
   const grandTotal  = cartTotal + shippingFee;
 
@@ -144,6 +195,7 @@ export default function Checkout() {
 
 
   const validate = () => {
+    if (!shippingReady) return false; // shipping prices still loading (takes a moment)
     const e = {};
     if (!form.email.trim()) e.email = 'Required';
     else if (!EMAIL_RE.test(form.email.trim())) e.email = 'Enter a valid email address';
@@ -166,6 +218,7 @@ export default function Checkout() {
     })),
     subtotal: cartTotal,
     shipping: shippingFee,
+    shippingMaxKg: tier.kg,   // which weight range the shopper chose (server re-prices it)
     total: grandTotal,
     customer: {
       firstName: form.firstName, lastName: form.lastName, phone: form.phone,
@@ -240,7 +293,7 @@ export default function Checkout() {
               clearCart();
               navigate('/order-success', {
                 state: {
-                  orderNumber: newOrder.orderNumber, channel: method, amount: formatPrice(grandTotal),
+                  orderNumber: newOrder.orderNumber, channel: method, amount: formatPrice(newOrder.total),
                   customer: { ...form }, items: cartItems,
                 },
               });
@@ -256,7 +309,7 @@ export default function Checkout() {
         },
         onClose: () => {
           setLoadingChannel(null);
-          setCardError('Payment cancelled — you can try again, or use WhatsApp/Instagram instead.');
+          setCardError('Payment cancelled — you can try again, or use WhatsApp instead.');
         },
       });
       handler.openIframe();
@@ -288,7 +341,7 @@ export default function Checkout() {
       const addr = [form.address, form.address2, form.city, form.stateRegion, form.postalCode, form.country].filter(Boolean).join(', ');
       const msg = encodeURIComponent(
         `🛍️ *VIBE WEAR Order* — *${order.orderNumber}*\n\n${lines}\n\n` +
-        `*Subtotal:* ${formatPrice(cartTotal)}\n*Shipping:* ${shippingFee === 0 ? 'FREE' : formatPrice(shippingFee)}\n*Total:* ${formatPrice(grandTotal)}\n\n` +
+        `*Subtotal:* ${formatPrice(cartTotal)}\n*Shipping (${tier.label}):* ${order.shipping === 0 ? 'FREE' : formatPrice(order.shipping)}\n*Total:* ${formatPrice(order.total)}\n\n` +
         `📦 *Deliver to:*\n${form.firstName} ${form.lastName}\n${form.phone} · ${form.email}\n${addr}` +
         (form.notes ? `\n\n📝 Note: ${form.notes}` : '') +
         `\n\nPlease confirm my order. Thank you!`
@@ -301,7 +354,7 @@ export default function Checkout() {
 
     clearCart();
     navigate('/order-success', {
-      state: { orderNumber: order.orderNumber, channel: orderChannel, amount: formatPrice(grandTotal), customer: { ...form }, items: cartItems },
+      state: { orderNumber: order.orderNumber, channel: orderChannel, amount: formatPrice(order.total), customer: { ...form }, items: cartItems },
     });
   };
 
@@ -329,12 +382,6 @@ export default function Checkout() {
             <span className="bg-black text-white text-[11px] px-3 py-1.5 rounded-full shadow-md">Scroll for more items ↓</span>
           </div>
         )}
-      </div>
-
-      <div className="flex items-center gap-2 mt-5">
-        <input type="text" placeholder="Discount code"
-          className="flex-1 border border-gray-300 rounded-lg px-3.5 py-3 text-sm text-black placeholder-gray-400 outline-none focus:border-black" />
-        <button type="button" className="border border-gray-300 rounded-lg px-5 py-3 text-sm text-gray-400 font-medium">Apply</button>
       </div>
 
       <div className="mt-5 pt-4 border-t border-gray-200 space-y-2.5 text-sm">
@@ -443,31 +490,6 @@ export default function Checkout() {
                 </Box>
               </div>
 
-              <Box label="Address" required error={errors.address}>
-                <input value={form.address} onChange={set('address')}
-                  autoComplete="address-line1" className={boxInput}/>
-              </Box>
-
-              <Box label="Apartment, suite, etc.">
-                <input value={form.address2} onChange={set('address2')} placeholder="Optional"
-                  autoComplete="address-line2" className={boxInput}/>
-              </Box>
-
-              <div className="grid sm:grid-cols-3 gap-3">
-                <Box label="City" required error={errors.city}>
-                  <input value={form.city} onChange={set('city')}
-                    autoComplete="address-level2" className={boxInput}/>
-                </Box>
-                <Box label="State">
-                  <input value={form.stateRegion} onChange={set('stateRegion')}
-                    autoComplete="address-level1" className={boxInput}/>
-                </Box>
-                <Box label="Postal code">
-                  <input value={form.postalCode} onChange={set('postalCode')} placeholder="Optional"
-                    autoComplete="postal-code" className={boxInput}/>
-                </Box>
-              </div>
-
               <Box label="Phone" required error={errors.phone}>
                 <div className="flex items-center">
                   <input type="tel" value={form.phone} onChange={set('phone')}
@@ -478,31 +500,54 @@ export default function Checkout() {
                 </div>
               </Box>
 
+              <Box label="Address" required error={errors.address}>
+                <input value={form.address} onChange={set('address')}
+                  autoComplete="address-line1" className={boxInput}/>
+              </Box>
+
+              <Box label="City" required error={errors.city}>
+                <input value={form.city} onChange={set('city')}
+                  autoComplete="address-level2" className={boxInput}/>
+              </Box>
+
               <label className="flex items-center gap-2.5 pt-1 cursor-pointer">
                 <input type="checkbox" className="w-4 h-4 rounded border-gray-300 accent-black"/>
                 <span className="text-black text-sm">Save this information for next time</span>
               </label>
             </div>
 
-            {/* ── Delivery notes ── */}
-            <h2 className="text-black text-xl font-bold mb-4">Delivery Notes <span className="text-gray-400 font-normal text-sm">(optional)</span></h2>
-            <div className="mb-8">
-              <Box label="Notes for the delivery driver">
-                <textarea value={form.notes} onChange={set('notes')} rows={2}
-                  placeholder="e.g. Call when nearby · Leave at gate..."
-                  className={boxInput + ' resize-none'}/>
-              </Box>
-            </div>
-
             {/* ── Shipping method ── */}
             <h2 className="text-black text-xl font-bold mb-4">Shipping method</h2>
-            <div className="mb-8">
-              <OptionRow selected>
-                <span className="text-black text-sm font-medium">
-                  Standard <span className="text-gray-400 font-normal">· {totalWeightKg.toFixed(2)}kg</span>
+            <div className="mb-8 relative" ref={shipRef}>
+              <button type="button" onClick={() => setShipOpen(o => !o)} aria-expanded={shipOpen}
+                className="w-full flex items-center justify-between rounded-lg border border-black bg-gray-50 px-4 py-3.5 text-left">
+                <span className="text-black text-sm font-medium">{tier.label}</span>
+                <span className="flex items-center gap-3">
+                  <span className="text-black text-sm font-medium">{isFreeShipping ? 'FREE' : formatPrice(tier.price)}</span>
+                  <svg className={`w-4 h-4 text-gray-500 transition-transform ${shipOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7"/>
+                  </svg>
                 </span>
-                <span className="text-black text-sm font-medium">{shippingFee === 0 ? 'FREE' : formatPrice(shippingFee)}</span>
-              </OptionRow>
+              </button>
+              <p className="text-gray-400 text-[11px] mt-1.5">Choose the weight that matches your parcel. Your cart is about {totalWeightKg.toFixed(2)}kg.</p>
+
+              {shipOpen && (
+                <div className="absolute z-20 left-0 right-0 mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-72 overflow-y-auto">
+                  {shippingTiers.filter(t => t.kg >= autoTier.kg).map(t => (
+                    <button type="button" key={t.id}
+                      onClick={() => { setTierId(t.id); setShipOpen(false); }}
+                      className={`w-full flex items-center justify-between px-4 py-3 text-left text-sm border-b border-gray-100 last:border-b-0 hover:bg-gray-50 ${t.id === tier.id ? 'bg-gray-50' : ''}`}>
+                      <span className="flex items-center gap-3 text-black">
+                        <span className={`w-4 h-4 rounded-full border flex items-center justify-center ${t.id === tier.id ? 'border-black' : 'border-gray-300'}`}>
+                          {t.id === tier.id && <span className="w-2 h-2 rounded-full bg-black"/>}
+                        </span>
+                        {t.label}
+                      </span>
+                      <span className="text-black font-medium">{isFreeShipping ? 'FREE' : formatPrice(t.price)}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* ── Payment ── */}
@@ -551,7 +596,7 @@ export default function Checkout() {
             </div>
             <div className="bg-gray-50 border border-gray-200 rounded-lg px-4 py-3 mb-8">
               <p className="text-gray-400 text-xs text-center">
-                Or get your Order ID below and send it to us via WhatsApp/Instagram to arrange payment manually.
+                Or get your Order ID below and send it to us via WhatsApp to arrange payment manually.
               </p>
             </div>
 
@@ -597,6 +642,7 @@ export default function Checkout() {
                       {loadingChannel === 'whatsapp' ? 'Creating order…' : 'Get Order ID For WhatsApp'}
                     </span>
                   </OptionRow>
+                  {SHOW_INSTAGRAM && (
                   <OptionRow onClick={handleInstagram} disabled={!!loadingChannel}>
                     <span className="flex items-center gap-2.5 text-black text-sm font-medium">
                       {loadingChannel === 'instagram' ? (
@@ -612,8 +658,9 @@ export default function Checkout() {
                       {loadingChannel === 'instagram' ? 'Creating order…' : 'Get Order ID For Instagram'}
                     </span>
                   </OptionRow>
+                  )}
                   <p className="text-gray-400 text-[11px] pt-1">
-                    We'll open WhatsApp or Instagram with your Order ID ready to send — we'll confirm and arrange payment manually.
+                    {SHOW_INSTAGRAM ? "We'll open WhatsApp or Instagram with your Order ID ready to send — we'll confirm and arrange payment manually." : "We'll open WhatsApp with your Order ID ready to send — we'll confirm and arrange payment manually."}
                   </p>
                 </div>
               )}

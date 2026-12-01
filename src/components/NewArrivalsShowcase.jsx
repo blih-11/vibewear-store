@@ -8,7 +8,7 @@ export default function NewArrivalsShowcase({
   products = [],
   loading = false,
   title = 'New Arrivals',
-  viewAllLink = '/products?filter=new-arrivals',
+  viewAllLink = '/products',
   brandLabel = 'Vibe Wear', // shown as the small line above each product name — currently unused, see below
   limit = 10, // pass `null` to show every product with no cap (used by "All Products")
   showOriginalPrice = false, // pass true (used by "Sales") to show the struck-through original price alongside the current one

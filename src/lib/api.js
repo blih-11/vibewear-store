@@ -155,3 +155,9 @@ export async function fetchFits() {
   const res = await fetch(`${BASE}/fits`, { cache: 'no-store' });
   return res.json();
 }
+
+// ── Shipping prices (set in the admin panel) ────────────────────────────────
+export async function fetchShipping() {
+  const res = await fetch(`${BASE}/shipping`, { cache: 'no-store' });
+  return res.json();
+}

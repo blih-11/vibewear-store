@@ -330,7 +330,7 @@ export default function Home() {
 
       {/* Top Products — admin-curated only, hidden until products are assigned to this section */}
       {(!serverLoaded || topProducts.length > 0) && (
-        <NewArrivalsShowcase products={topProducts} loading={!serverLoaded} title="Top Products" viewAllLink="/products?filter=top-products" limit={null} />
+        <NewArrivalsShowcase products={topProducts} loading={!serverLoaded} title="Top Products" limit={null} />
       )}
 
       {/* ── Category showcase ── */}
