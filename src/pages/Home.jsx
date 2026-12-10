@@ -5,12 +5,14 @@ import { useCart } from '../context/CartContext';
 import { useCurrency } from '../context/CurrencyContext';
 import HeroBanners from '../components/HeroBanners';
 import NewArrivalsShowcase from '../components/NewArrivalsShowcase';
+import FeatureBanner from '../components/FeatureBanner';
 import FitsShowcase from '../components/FitsShowcase';
 import InstagramEmbed from '../components/InstagramEmbed';
 import StoreShowcase from '../components/StoreShowcase';
 import CategoryShowcase from '../components/CategoryShowcase';
+import ShopTheLook from '../components/ShopTheLook';
 import { igSliderImages } from '../data/products';
-import { fetchProducts, fetchFits, fetchInstagramPosts, bookAppointment } from '../lib/api';
+import { fetchProducts, fetchFits, fetchLooks, fetchInstagramPosts, bookAppointment } from '../lib/api';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // STORE SHOWCASE PHOTO — edit this path, not StoreShowcase.jsx.
@@ -242,6 +244,8 @@ export default function Home() {
   const fullFitProducts = products.filter(p => p.category?.includes('fullfit'));
   const [fitBundles, setFitBundles] = useState([]); // admin-curated outfits for "Curated For You"
   const [fitsLoaded, setFitsLoaded] = useState(false);
+  const [lookItems, setLookItems] = useState([]); // admin-made looks for "Shop the Look"
+  const [looksLoaded, setLooksLoaded] = useState(false);
 
   const [igPosts, setIgPosts] = useState([]); // real posts added via the admin panel
   const [igLoaded, setIgLoaded] = useState(false);
@@ -260,6 +264,11 @@ export default function Home() {
       .then(data => { if (data.success) setFitBundles((data.fits || []).filter(f => f.items?.length >= 2)); })
       .catch(() => {})
       .finally(() => setFitsLoaded(true));
+
+    fetchLooks()
+      .then(d => { if (d.success) setLookItems(d.looks); })
+      .catch(() => {})
+      .finally(() => setLooksLoaded(true));
   }, []);
 
   useEffect(() => {
@@ -333,29 +342,43 @@ export default function Home() {
         <NewArrivalsShowcase products={topProducts} loading={!serverLoaded} title="Top Products" limit={null} />
       )}
 
-      {/* ── Category showcase ── */}
-      <CategoryShowcase dark />
+      {/* Feature banner — big photo with title and Shop now, sits right after Top Products */}
+      <FeatureBanner />
 
       {/* Curated For You — full-fit / complete-outfit products (same underlying "fullfit" tag as
-          before). Sales used to sit here; it's been moved into its own nav-bar section instead,
-          so Curated For You now takes this slot right after the category showcase. */}
+          before). Sales used to sit here; it's been moved into its own nav-bar section instead. */}
       {(!fitsLoaded || !serverLoaded || fitBundles.length > 0 || fullFitProducts.length > 0) && (
         <FitsShowcase fits={fitBundles} products={fullFitProducts} loading={!fitsLoaded || !serverLoaded} title="Curated For You" />
       )}
 
-      {/* ── Store showcase — VISIT US IN PERSON. Sits between Curated For You and Book An Appointment. ── */}
-       <StoreShowcase
+      {/* Second feature banner */}
+      <FeatureBanner
+        title="NEW SEASON"
+        to="/products"
+        desktopImage="/images/feature-banner2-desktop.jpg"
+        mobileImage="/images/OP3.jpg"
+        shade={0.5}
+      />
+
+      {/* Shop the Look — outfit photos with a + button that opens a side panel (managed in Admin > Shop the Look) */}
+      <ShopTheLook looks={lookItems} catalog={products} loading={!looksLoaded || !serverLoaded} />
+
+      {/* ── Store showcase — VISIT US IN PERSON ── */}
+      <StoreShowcase
         imageSide="left"
         imageWidth={60}
         image={SHOWCASE_1_IMAGE}
         title="VISIT US IN PERSON"
         lines={[
-           'In-person shopping experience at: ', ' Third gate traffic light, Ashale Botwe. Accra,Ghana  .',
+          'In-person shopping experience at: ', ' Third gate traffic light, Ashale Botwe. Accra,Ghana  .',
           'Monday – Saturday  11:00 AM – 8:00 PM',
         ]}
         buttonLabel="SHOP NOW"
         buttonHref="/products"
       />
+
+      {/* ── Category showcase — "Discover more" ── */}
+      <CategoryShowcase />
 
       {/* ── Book An Appointment — sits right after Curated For You ── */}
       <BookAppointment />

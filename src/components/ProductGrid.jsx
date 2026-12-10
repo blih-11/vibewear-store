@@ -1,0 +1,116 @@
+import { useEffect, useRef, useState } from 'react';
+
+// Shared product card layout for the home page sections (New Arrivals, Top Products,
+// Curated For You).
+//   Phone:   plain 2-column grid. Square grey tile, name and price underneath.
+//   Desktop: one horizontal slider row, 4 cards in view. Portrait grey tile, with the
+//            name on the left and the price on the right, underneath.
+
+// Every home section shows at most this many products.
+export const HOME_SECTION_LIMIT = 6;
+
+export function ProductGrid({ children, layout = 'slider', mobileColumns = 2, desktopColumns = 4 }) {
+  // layout 'slider': desktop is one scrolling row, 4 cards in view, with a thin progress line under it.
+  // layout 'wrap'  : desktop is a normal grid, 4 per row, nothing scrolls.
+  const rowRef = useRef(null);
+  const [bar, setBar] = useState({ show: false, width: 100, left: 0 });
+
+  useEffect(() => {
+    if (layout !== 'slider') return;
+    const el = rowRef.current;
+    if (!el) return;
+    const update = () => {
+      const overflow = el.scrollWidth - el.clientWidth;
+      if (overflow <= 2) { setBar(b => (b.show ? { show: false, width: 100, left: 0 } : b)); return; }
+      const width = (el.clientWidth / el.scrollWidth) * 100;
+      const left = (el.scrollLeft / overflow) * (100 - width);
+      setBar({ show: true, width, left });
+    };
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    return () => { el.removeEventListener('scroll', update); window.removeEventListener('resize', update); };
+  }, [layout, children]);
+
+  return (
+    <div className={`pgw pgw--${layout}`}>
+      <div ref={rowRef} className={`pg pg--${layout}${mobileColumns === 1 ? ' pg--one' : ''}${desktopColumns === 7 ? ' pg--d7' : ''}`}>
+        {children}
+      </div>
+      {layout === 'slider' && bar.show && (
+        <div className="pg-track" aria-hidden="true">
+          <div className="pg-thumb" style={{ width: `${bar.width}%`, left: `${bar.left}%` }} />
+        </div>
+      )}
+      <style>{`
+        .pg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 7px; max-width: 1400px; margin: 0 auto; }
+
+        .pt { cursor: pointer; min-width: 0; margin-bottom: 36px; }
+        .pt__img { aspect-ratio: 1 / 1; background: #f7f7f7; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+        .pt__img img { width: 100%; height: 100%; object-fit: contain; padding: 6%; box-sizing: border-box; display: block; }
+        .pt__info { padding: 13px 16px 0; font-family: 'Inter', 'Helvetica Neue', Helvetica, Arial, sans-serif; }
+        .pt__name { margin: 0; font-size: 11px; line-height: 15px; font-weight: 400; color: #111; letter-spacing: 0; text-transform: none; text-align: left; }
+        .pt__price { margin: 8px 0 0; font-size: 11px; line-height: 15px; font-weight: 400; color: #111; text-align: left; letter-spacing: 0; }
+        .pt__price s { color: #999; margin-left: 8px; }
+        .pt__price small { color: #999; font-size: inherit; }
+
+        .pg--one { grid-template-columns: minmax(0, 1fr); }
+        .pg--one .pt__img { aspect-ratio: 4 / 5; }
+        .pg-track { display: none; }
+
+        .pt__skel { background: linear-gradient(90deg, #ececec 25%, #f4f4f4 37%, #ececec 63%); background-size: 400% 100%; animation: pt-shimmer 1.4s ease infinite; }
+        @keyframes pt-shimmer { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
+
+        @media (min-width: 900px) {
+          .pg { display: flex; gap: 22px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; padding-bottom: 4px; }
+          .pg::-webkit-scrollbar { display: none; }
+          .pt { flex: 0 0 auto; width: calc((100% - 66px) / 4); scroll-snap-align: start; margin-bottom: 0; }
+          .pt__img { aspect-ratio: 4 / 5; }
+          .pt__img img { padding: 12%; }
+          .pt__info { padding: 28px 0 0; display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+          .pt__name { flex: 1; min-width: 0; font-size: 15px; line-height: 20px; }
+          .pt__price { margin: 0; font-size: 15px; line-height: 20px; white-space: nowrap; text-align: right; }
+
+          /* Slider progress line: a thin grey line with a black piece showing where you are */
+          .pg-track { display: block; position: relative; width: 64px; height: 2px; background: #dcdcdc; margin: 26px auto 0; }
+          .pg-thumb { position: absolute; top: 0; height: 2px; background: #000; transition: left 0.1s linear; }
+
+          /* Wrap layout: a plain grid, 4 per row, no scrolling */
+          .pg--wrap { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 22px; row-gap: 0; overflow: visible; }
+          .pg--wrap .pt { width: auto; margin-bottom: 48px; }
+          .pg--wrap .pt__img { aspect-ratio: 4 / 5; }
+
+          /* Compact view (7 per row): smaller cards with the name and price stacked */
+          .pg--wrap.pg--d7 { grid-template-columns: repeat(7, minmax(0, 1fr)); column-gap: 8px; }
+          .pg--d7 .pt { margin-bottom: 36px; }
+          .pg--d7 .pt__img img { padding: 8%; }
+          .pg--d7 .pt__info { display: block; padding-top: 12px; }
+          .pg--d7 .pt__name { font-size: 11px; line-height: 15px; }
+          .pg--d7 .pt__price { margin: 6px 0 0; font-size: 11px; line-height: 15px; text-align: left; }
+        }
+      `}</style>
+    </div>
+  );
+}
+
+// One card. `price` can be text or JSX. `soldOut` swaps the price for SOLD OUT.
+export function ProductTile({ image, name, price, soldOut = false, onClick }) {
+  return (
+    <div className="pt" onClick={onClick}>
+      <div className="pt__img"><img src={image} alt={name} loading="lazy" /></div>
+      <div className="pt__info">
+        <p className="pt__name">{name}</p>
+        <p className="pt__price">{soldOut ? 'SOLD OUT' : price}</p>
+      </div>
+    </div>
+  );
+}
+
+export function ProductTileSkeleton() {
+  return (
+    <div className="pt">
+      <div className="pt__img pt__skel" />
+      <div className="pt__info"><p className="pt__name">&nbsp;</p></div>
+    </div>
+  );
+}

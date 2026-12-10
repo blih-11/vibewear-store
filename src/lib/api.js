@@ -161,3 +161,9 @@ export async function fetchShipping() {
   const res = await fetch(`${BASE}/shipping`, { cache: 'no-store' });
   return res.json();
 }
+
+// ── Shop the Look (looks made in the admin: a photo + the products in it) ───
+export async function fetchLooks() {
+  const res = await fetch(`${BASE}/looks`, { cache: 'no-store' });
+  return res.json();
+}

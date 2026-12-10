@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCurrency } from '../context/CurrencyContext';
 import { optimizeImage } from '../lib/optimizeImage';
-import PagedCarousel from './PagedCarousel';
+import { ProductGrid, ProductTile, ProductTileSkeleton, HOME_SECTION_LIMIT } from './ProductGrid';
 import FitQuickAddModal from './FitQuickAddModal';
 
 // "Curated For You" — each card is a whole outfit (bundle of existing products).
@@ -25,46 +25,36 @@ export default function FitsShowcase({ fits = [], products = [], loading = false
   const entries = [
     ...fits.map(f => ({ kind: 'fit', data: f })),
     ...products.map(p => ({ kind: 'product', data: p })),
-  ];
+  ].slice(0, HOME_SECTION_LIMIT); // max 6 per section
 
   const fitTotal = (f) => (f.items || []).reduce((s, i) => s + i.price, 0);
 
-  const skeletons = Array.from({ length: 4 }).map((_, i) => (
-    <div key={`fit-sk-${i}`} className="fit-card"><div className="fit-card__img fit-card__skeleton" /></div>
-  ));
-
-  const renderProduct = (p) => (
-    <div key={p._id} className="fit-card" onClick={() => navigate(`/products/${p._id || p.id}`)}>
-      <div className="fit-card__img">
-        <img src={optimizeImage(p.image, { width: 700 })} alt={p.name} loading="lazy" />
-      </div>
-      <p className="fit-card__name">{p.name}</p>
-      <p className="fit-card__price">{formatPrice(p.price)}</p>
-    </div>
-  );
-
-  const renderFit = (f) => (
-    <div key={f._id} className="fit-card" onClick={() => setOpenFit(f)}>
-      <div className="fit-card__img">
-        <img src={optimizeImage(f.image, { width: 700 })} alt={f.name} loading="lazy" />
-      </div>
-      <p className="fit-card__name">{f.name}</p>
-      <p className="fit-card__price">{formatPrice(fitTotal(f))} <span>· {f.items.length} pieces</span></p>
-    </div>
-  );
-
-  const renderEntry = (e) => (e.kind === 'fit' ? renderFit(e.data) : renderProduct(e.data));
+  const renderEntry = (e) => {
+    if (e.kind === 'fit') {
+      const f = e.data;
+      return (
+        <ProductTile key={f._id} image={optimizeImage(f.image, { width: 700 })} name={f.name}
+          price={<>{formatPrice(fitTotal(f))} <small>· {f.items.length} pieces</small></>}
+          onClick={() => setOpenFit(f)} />
+      );
+    }
+    const p = e.data;
+    return (
+      <ProductTile key={p._id} image={optimizeImage(p.image, { width: 700 })} name={p.name}
+        soldOut={p.inStock === false} price={formatPrice(p.price)}
+        onClick={() => navigate(`/products/${p._id || p.id}`)} />
+    );
+  };
 
   return (
     <section className="fit-showcase">
       <h2 className="fit-showcase__title">{title}</h2>
 
-      <div className="fit-showcase__desktop">{loading ? skeletons : entries.map(renderEntry)}</div>
-      <div className="fit-showcase__mobile">
+      <ProductGrid>
         {loading
-          ? <div className="fit-showcase__desktop">{skeletons.slice(0, 2)}</div>
-          : <PagedCarousel items={entries} pageSize={2} columns={2} renderItem={(e) => renderEntry(e)} />}
-      </div>
+          ? Array.from({ length: 4 }).map((_, i) => <ProductTileSkeleton key={`fit-sk-${i}`} />)
+          : entries.map(renderEntry)}
+      </ProductGrid>
 
       {openFit && (
         <FitQuickAddModal
@@ -93,17 +83,6 @@ export default function FitsShowcase({ fits = [], products = [], loading = false
       <style>{`
         .fit-showcase { padding: 3rem 1.5rem; }
         .fit-showcase__title { text-align: center; font-size: clamp(1.3rem, 3vw, 1.9rem); letter-spacing: 0.05em; text-transform: uppercase; color: #000; margin: 0 0 2rem; }
-        .fit-showcase__desktop { display: flex; gap: 20px; max-width: 1400px; margin: 0 auto; overflow-x: auto; scrollbar-width: none; }
-        .fit-showcase__desktop::-webkit-scrollbar { display: none; }
-        .fit-showcase__mobile { display: none; }
-        .fit-card { flex: 0 0 auto; width: calc((100% - 60px) / 4); cursor: pointer; }
-        .fit-card__img { aspect-ratio: 3/4; background: #f8f8f8; display: flex; align-items: center; justify-content: center; overflow: hidden; margin-bottom: 0.9rem; }
-        .fit-card__img img { width: 100%; height: 100%; object-fit: contain; }
-        .fit-card__name { text-align: center; font-size: 0.78rem; letter-spacing: 0.03em; text-transform: uppercase; color: #333; margin: 0 0 6px; }
-        .fit-card__price { text-align: center; font-size: 0.8rem; color: #666; margin: 0 0 8px; }
-        .fit-card__price span { color: #aaa; font-size: 0.72rem; }
-        .fit-card__skeleton { background: linear-gradient(90deg, #e2e2e2 25%, #ececec 37%, #e2e2e2 63%); background-size: 400% 100%; animation: fit-shimmer 1.4s ease infinite; width: 100%; height: 100%; }
-        @keyframes fit-shimmer { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
 
         .fit-toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 95; width: min(92vw, 380px); background: #000; color: #fff; padding: 14px 16px; box-shadow: 0 10px 30px rgba(0,0,0,.35); font-size: 0.8rem; }
         .fit-toast__head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
@@ -115,9 +94,6 @@ export default function FitsShowcase({ fits = [], products = [], loading = false
         @media (max-width: 899px) {
           .fit-showcase { padding: 2.2rem 1rem; }
           .fit-showcase__title { text-align: left; font-size: 1.1rem; margin: 0 0 1.2rem 0.25rem; }
-          .fit-showcase__desktop { display: none; }
-          .fit-showcase__mobile { display: block; }
-          .fit-showcase__mobile .fit-card { width: 100%; }
         }
       `}</style>
     </section>

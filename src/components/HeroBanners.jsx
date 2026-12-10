@@ -2,8 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 
 const slides = [
-  { id: 'slide-2', image: '/images/store-interior-1.jpg' },
-  { id: 'slide-3', image: '/images/store-interior-2.jpg' },
+  { id: 'slide-2', image: '/images/mk.jpg' },
+  { id: 'slide-3', image: '/images/main2.png' },
 ];
 
 const AUTOPLAY_MS = 5500;
@@ -95,9 +95,12 @@ export default function HeroBanners() {
         }
 
         .hero-dual__content {
+           
           position: absolute;
-          left: 50%;
+          
+          left: 13%;
           bottom: 4rem;
+          top:53%;
           transform: translateX(-50%);
           z-index: 2;
           display: flex;
@@ -118,7 +121,7 @@ export default function HeroBanners() {
 
         .hero-dual__cta {
           display: inline-block;
-          color: #fff;
+          color: black;
           font-size: 1.2rem;
           text-decoration: none;
           border-bottom: 1.5px solid currentColor;
@@ -161,10 +164,10 @@ export default function HeroBanners() {
            the plain vh line is just a fallback for browsers that don't support svh yet. */
         @media (max-width: 640px) {
           .hero-dual__panel {
-            height: 50vh;
+            height: 100vh;
             height: 50svh;
             min-height: 50vh;
-            min-height: 50svh;
+            min-height: 80svh;
           }
           .hero-dual__content { bottom: 2.6rem; }
           .hero-dual__cta { font-size: 1.0rem; }

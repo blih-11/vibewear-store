@@ -1,7 +1,10 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import Seo from '../components/Seo';
-import ProductCard from '../components/ProductCard';
+import { ProductGrid, ProductTile, ProductTileSkeleton } from '../components/ProductGrid';
+import { useCurrency } from '../context/CurrencyContext';
+import { optimizeImage } from '../lib/optimizeImage';
+import { productPath } from '../lib/productUrl';
 import { fetchProducts } from '../lib/api';
 import { allProductsEntry } from '../data/categories';
 import { useShopCategories } from '../hooks/useShopCategories';
@@ -21,6 +24,11 @@ export default function Products() {
   const allCategories = useMemo(() => [allProductsEntry, ...shopCategories], [shopCategories]);
   const [activeFilter, setActiveFilter] = useState(searchParams.get('filter') || 'all');
   const [sort, setSort] = useState('default');
+  const navigate = useNavigate();
+  const { formatPrice } = useCurrency();
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [cols, setCols] = useState(2); // phone view: 1 or 2 products per row
+  const [dcols, setDcols] = useState(4); // desktop view: 4 or 7 products per row
   const [sortOpen, setSortOpen] = useState(false);
   const sortRef = useRef(null);
   const [localSearch, setLocalSearch] = useState('');
@@ -69,12 +77,6 @@ export default function Products() {
     return list;
   }, [activeFilter, sort, localSearch, products]);
 
-  // Pad to complete 4-col rows
-  const paddedFiltered = useMemo(() => {
-    const rem = filtered.length % 4;
-    return rem === 0 ? filtered : [...filtered, ...Array(4 - rem).fill(null)];
-  }, [filtered]);
-
   return (
     <div style={{ background: '#fff', minHeight: '100vh', paddingTop: '64px', paddingBottom: '80px' }}>
       <Seo
@@ -82,143 +84,150 @@ export default function Products() {
         description="Browse Vibewear's full collection of tees, shirts, hoodies, bottoms, and accessories. New arrivals every week."
         path="/products"
       />
-      <div style={{ maxWidth: 1280, margin: '0 auto', padding: '2rem 1.5rem' }}>
+      <div className="shop-wrap">
 
-        {/* Header */}
-        <div style={{ marginBottom: '2rem', paddingTop: '1rem' }}>
-          <h1 style={{ fontSize: '2rem', fontWeight: 800, color: '#000', letterSpacing: '0.04em' }}>
+        {/* Heading: title + small count, then filter on the left and view buttons on the right */}
+        <div className="shop-head">
+          <h1 className="shop-head__title">
             {(activeFilter === 'sale' || activeFilter === 'sales')
               ? 'Sales'
               : (allCategories.find(c => c.id === activeFilter)?.label || 'Shop')}
+            {!loading && <span className="shop-head__count">{filtered.length}</span>}
           </h1>
-          <p style={{ color: '#aaa', fontSize: '0.82rem', marginTop: '4px' }}>
-            {loading ? 'Loading products...' : `${filtered.length} products`}
-          </p>
-        </div>
 
-        {/* Search + Sort */}
-        <div style={{ display: 'flex', gap: '12px', marginBottom: '2rem', flexWrap: 'wrap' }}>
-          <div style={{ position: 'relative', flex: 1, minWidth: '200px' }}>
-            <svg style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#aaa' }}
-              width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-4.35-4.35M16.65 16.65A7 7 0 1116.65 3a7 7 0 010 13.65z" />
-            </svg>
-            <input
-              type="text" value={localSearch} onChange={e => setLocalSearch(e.target.value)}
-              placeholder="Search products..."
-              style={{ width: '100%', border: '1px solid #e5e5e5', borderRadius: '2px', padding: '10px 12px 10px 38px', fontSize: '0.85rem', color: '#000', outline: 'none', fontFamily: 'inherit' }}
-              onFocus={e => e.target.style.borderColor = '#000'}
-              onBlur={e => e.target.style.borderColor = '#e5e5e5'}
-            />
-          </div>
-          <div ref={sortRef} style={{ position: 'relative' }}>
-            <button
-              onClick={() => setSortOpen(o => !o)}
-              style={{
-                display: 'flex', alignItems: 'center', gap: '10px',
-                border: '1px solid #e5e5e5', borderRadius: '2px',
-                padding: '10px 16px', background: '#fff', cursor: 'pointer',
-                fontFamily: 'inherit', fontSize: '0.78rem', fontWeight: 600,
-                letterSpacing: '0.1em', textTransform: 'uppercase', color: '#000',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              Sort By
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"
-                style={{ transform: sortOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}>
-                <path d="m6 9 6 6 6-6"/>
+          <div className="shop-head__bar">
+            <button type="button" className="shop-head__filter" onClick={() => setFilterOpen(o => !o)} aria-expanded={filterOpen}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                <path d="M4 7h16M7 12h10M10 17h4" />
               </svg>
+              filter
             </button>
 
-            {sortOpen && (
-              <div style={{
-                position: 'absolute', top: 'calc(100% + 10px)', right: 0, zIndex: 120,
-                background: '#fff', border: '1px solid #e5e5e5',
-                minWidth: '250px', padding: '10px 0',
-                boxShadow: '0 12px 32px rgba(0,0,0,0.1)',
-              }}>
-                {sortOptions.map(o => (
-                  <button key={o.id} onClick={() => { setSort(o.id); setSortOpen(false); }}
-                    style={{
-                      display: 'block', width: '100%', textAlign: 'left',
-                      padding: '11px 22px', background: sort === o.id ? 'rgba(0,0,0,0.045)' : 'transparent',
-                      border: 'none', cursor: 'pointer', fontFamily: 'inherit',
-                      fontSize: '0.92rem', color: '#222',
-                    }}
-                    onMouseEnter={e => e.currentTarget.style.background = 'rgba(0,0,0,0.045)'}
-                    onMouseLeave={e => e.currentTarget.style.background = sort === o.id ? 'rgba(0,0,0,0.045)' : 'transparent'}
-                  >
-                    {o.label}
-                  </button>
-                ))}
-              </div>
-            )}
+            <div className="shop-head__views">
+              <button type="button" className={`shop-head__view${cols === 1 ? ' is-on' : ''}`} onClick={() => setCols(1)} aria-label="One product per row">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="4" y="4" width="16" height="16" rx="1" /></svg>
+              </button>
+              <button type="button" className={`shop-head__view${cols === 2 ? ' is-on' : ''}`} onClick={() => setCols(2)} aria-label="Two products per row">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>
+              </button>
+            </div>
           </div>
-        </div>
 
-        {/* Products Grid */}
-        {loading ? (
-          <div className="shop-grid-5">
-            {Array.from({ length: 8 }).map((_, i) => (
-              <div key={`sk-${i}`}>
-                <div className="shop-skeleton-img" />
-                <div className="shop-skeleton-line" style={{ width: '80%' }} />
-                <div className="shop-skeleton-line" style={{ width: '40%' }} />
-              </div>
-            ))}
-          </div>
-        ) : (
-          <>
-            <div className="shop-grid-5">
-              {paddedFiltered.map((product, i) =>
-                product
-                  ? <ProductCard key={product._id} product={product} />
-                  : <div key={`ph-${i}`} style={{ visibility: 'hidden' }} />
+          {/* Big screen only: Sort on the left; item count and view buttons on the right */}
+          <div className="shop-head__deskbar">
+            <div ref={sortRef} className="shop-head__sortwrap">
+              <button type="button" className="shop-head__sort" onClick={() => setSortOpen(o => !o)} aria-expanded={sortOpen}>
+                Sort
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"
+                  style={{ transform: sortOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}>
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
+              {sortOpen && (
+                <div className="shop-head__menu">
+                  {sortOptions.map(o => (
+                    <button key={o.id} type="button" onClick={() => { setSort(o.id); setSortOpen(false); }}
+                      className={`shop-head__menuopt${sort === o.id ? ' is-on' : ''}`}>{o.label}</button>
+                  ))}
+                </div>
               )}
             </div>
 
-            {filtered.length === 0 && (
-              <div style={{ textAlign: 'center', padding: '5rem 0', color: '#aaa', fontSize: '0.9rem' }}>
-                No products found.
+            <div className="shop-head__right">
+              {!loading && <span className="shop-head__items">{filtered.length} items</span>}
+              <button type="button" className={`shop-head__dview${dcols === 4 ? ' is-on' : ''}`} onClick={() => setDcols(4)} aria-label="Four products per row">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="4" y="4" width="6" height="6" rx="1" /><rect x="14" y="4" width="6" height="6" rx="1" /><rect x="4" y="14" width="6" height="6" rx="1" /><rect x="14" y="14" width="6" height="6" rx="1" /></svg>
+              </button>
+              <button type="button" className={`shop-head__dview${dcols === 7 ? ' is-on' : ''}`} onClick={() => setDcols(7)} aria-label="Seven products per row">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                  {[5, 12, 19].flatMap(y => [5, 12, 19].map(x => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.4" />))}
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          {filterOpen && (
+            <div className="shop-filter">
+              <input
+                type="text" value={localSearch} onChange={e => setLocalSearch(e.target.value)}
+                placeholder="Search products..." className="shop-filter__search"
+              />
+              <div className="shop-filter__sort">
+                {sortOptions.map(o => (
+                  <button key={o.id} type="button" onClick={() => setSort(o.id)}
+                    className={`shop-filter__opt${sort === o.id ? ' is-on' : ''}`}>{o.label}</button>
+                ))}
               </div>
-            )}
-          </>
+            </div>
+          )}
+        </div>
+
+        {/* Products: phone 1 or 2 per row, desktop 4 per row (no slider) */}
+        <ProductGrid layout="wrap" mobileColumns={cols} desktopColumns={dcols}>
+          {loading
+            ? Array.from({ length: 8 }).map((_, i) => <ProductTileSkeleton key={`sk-${i}`} />)
+            : filtered.map(p => (
+                <ProductTile
+                  key={p._id}
+                  image={optimizeImage(p.image, { width: 600 })}
+                  name={p.name}
+                  soldOut={p.inStock === false}
+                  price={formatPrice(p.price)}
+                  onClick={() => navigate(productPath(p))}
+                />
+              ))}
+        </ProductGrid>
+
+        {!loading && filtered.length === 0 && (
+          <div style={{ textAlign: 'center', padding: '5rem 0', color: '#aaa', fontSize: '0.9rem' }}>
+            No products found.
+          </div>
         )}
       </div>
 
       <style>{`
-        .shop-skeleton-img {
-          aspect-ratio: 3/4;
-          background: linear-gradient(90deg, #f0f0f0 25%, #f7f7f7 37%, #f0f0f0 63%);
-          background-size: 400% 100%;
-          animation: shop-shimmer 1.4s ease infinite;
-          margin-bottom: 10px;
+        .shop-wrap { max-width: 1400px; margin: 0 auto; padding: 1.2rem 1rem 0; }
+        .shop-head { margin-bottom: 18px; font-family: 'Inter', 'Helvetica Neue', Helvetica, Arial, sans-serif; }
+        .shop-head__title { margin: 0 0 22px; font-size: 17px; line-height: 1.1; font-weight: 600; letter-spacing: 0.01em; text-transform: uppercase; color: #222; display: flex; align-items: flex-start; gap: 8px; }
+        .shop-head__count { font-size: 9px; font-weight: 400; letter-spacing: 0.08em; color: #8a8a8a; margin-top: 1px; }
+        .shop-head__bar { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid #efefef; }
+        .shop-head__filter { display: inline-flex; align-items: center; gap: 8px; background: none; border: none; padding: 0; cursor: pointer; font: inherit; font-size: 11px; color: #444; }
+        .shop-head__views { display: flex; align-items: center; gap: 10px; }
+        .shop-head__view { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border: none; border-radius: 3px; background: transparent; color: #222; cursor: pointer; padding: 0; }
+        .shop-head__view.is-on { background: #efefef; }
+
+        .shop-filter { padding: 16px 0 4px; }
+        .shop-filter__search { width: 100%; border: none; border-bottom: 1px solid #ddd; padding: 8px 0; font: inherit; font-size: 13px; color: #111; outline: none; background: transparent; }
+        .shop-filter__search:focus { border-bottom-color: #000; }
+        .shop-filter__sort { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 14px; }
+        .shop-filter__opt { background: none; border: none; padding: 2px 0; font: inherit; font-size: 12px; color: #888; cursor: pointer; }
+        .shop-filter__opt.is-on { color: #000; text-decoration: underline; text-underline-offset: 4px; }
+
+
+        .shop-head__deskbar { display: none; }
+
+        @media (min-width: 900px) {
+          .shop-head { padding: 0 2.25rem; margin-bottom: 36px; }
+          .shop-head__title { font-size: 28px; line-height: 1; font-weight: 700; margin: 0 0 56px; letter-spacing: -0.01em; gap: 6px; }
+          .shop-head__count { font-size: 10px; margin-top: 0; letter-spacing: 0.06em; }
+          .shop-head__bar, .shop-filter { display: none; }
+          .shop-head__deskbar { display: flex; align-items: center; justify-content: space-between; }
+          .shop-head__sortwrap { position: relative; }
+          .shop-head__sort { display: inline-flex; align-items: center; gap: 10px; background: none; border: none; padding: 0; cursor: pointer; font: inherit; font-size: 16px; color: #222; }
+          .shop-head__menu { position: absolute; top: calc(100% + 14px); left: 0; z-index: 120; background: #fff; border: 1px solid #e5e5e5; min-width: 240px; padding: 8px 0; box-shadow: 0 12px 32px rgba(0,0,0,0.1); }
+          .shop-head__menuopt { display: block; width: 100%; text-align: left; background: transparent; border: none; padding: 10px 20px; font: inherit; font-size: 14px; color: #222; cursor: pointer; }
+          .shop-head__menuopt:hover, .shop-head__menuopt.is-on { background: rgba(0,0,0,0.045); }
+          .shop-head__right { display: flex; align-items: center; gap: 12px; }
+          .shop-head__items { font-size: 16px; color: #777; margin-right: 18px; }
+          .shop-head__dview { width: 42px; height: 40px; display: flex; align-items: center; justify-content: center; border: none; border-radius: 3px; background: transparent; color: #222; cursor: pointer; padding: 0; }
+          .shop-head__dview.is-on { background: #f0f0f0; }
         }
-        .shop-skeleton-line {
-          height: 10px;
-          border-radius: 2px;
-          background: linear-gradient(90deg, #f0f0f0 25%, #f7f7f7 37%, #f0f0f0 63%);
-          background-size: 400% 100%;
-          animation: shop-shimmer 1.4s ease infinite;
-          margin-bottom: 6px;
-        }
-        @keyframes shop-shimmer {
-          0% { background-position: 100% 50%; }
-          100% { background-position: 0 50%; }
-        }
-        .shop-grid-5 {
-          display: grid;
-          grid-template-columns: repeat(4, 1fr);
-          gap: 16px;
-        }
-        @media (max-width: 1024px) {
-          .shop-grid-5 { grid-template-columns: repeat(3, 1fr); }
-        }
-        @media (max-width: 767px) {
-          .shop-grid-5 {
-            grid-template-columns: repeat(2, 1fr);
-            gap: 8px;
-          }
+
+        .shop-head + .pgw { margin-top: 22px; }
+
+        @media (min-width: 900px) {
+          .shop-wrap { padding: 2rem 1.5rem 0; }
+          .shop-head + .pgw { margin-top: 0; }
         }
       `}</style>
     </div>
