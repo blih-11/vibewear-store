@@ -5,6 +5,7 @@ import { useCart } from '../context/CartContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { optimizeImage } from '../lib/optimizeImage';
 import { DEFAULT_LOOKS } from '../data/looks';
+import { getSizes } from '../lib/sizes';
 
 // "Shop the Look": big photos of outfits, each with a + button. Tapping a look opens a
 // side panel listing every piece in it, with a size picker and Add to Cart per piece,
@@ -92,7 +93,7 @@ function LookDrawer({ look, onClose }) {
   }, [onClose]);
 
   const add = (p) => {
-    const needsSize = p.sizes?.length > 0;
+    const needsSize = getSizes(p).length > 0;
     if (needsSize && !sizes[p._id]) { setMissing(m => ({ ...m, [p._id]: true })); return; }
     addToCart(p, sizes[p._id] || null, null, 1);
     setAdded(a => ({ ...a, [p._id]: true }));
@@ -120,7 +121,7 @@ function LookDrawer({ look, onClose }) {
           {items.map(p => {
             const out = p.inStock === false;
             const done = !!added[p._id];
-            const hasSizes = p.sizes?.length > 0;
+            const hasSizes = getSizes(p).length > 0;
             return (
               <article key={p._id} className="lk__item">
                 <div className="lk__row">
@@ -137,7 +138,7 @@ function LookDrawer({ look, onClose }) {
                       <select value={sizes[p._id] || ''} disabled={out}
                         onChange={e => { setSizes(s => ({ ...s, [p._id]: e.target.value })); setMissing(m => ({ ...m, [p._id]: false })); }}>
                         <option value="" disabled>Size</option>
-                        {p.sizes.map(s => <option key={s} value={s}>{s}</option>)}
+                        {getSizes(p).map(s => <option key={s} value={s}>{s}</option>)}
                       </select>
                       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.2"><path d="m5 9 7 7 7-7" /></svg>
                     </label>

@@ -105,7 +105,7 @@ export default function Orders() {
                       />
                       <div className="flex-1 min-w-0">
                         <p className="text-white text-sm font-medium line-clamp-1">{item.name}</p>
-                        <p className="text-white/40 text-xs mt-0.5">{item.size} · {item.color} · x{item.quantity}</p>
+                        <p className="text-white/40 text-xs mt-0.5">{[item.size, item.color, `x${item.quantity}`].filter(Boolean).join(' · ')}</p>
                       </div>
                       <p className="text-white/70 text-sm font-semibold shrink-0">
                         ${(item.price * item.quantity).toFixed(2)}

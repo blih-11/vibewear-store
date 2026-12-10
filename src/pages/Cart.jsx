@@ -72,7 +72,7 @@ export default function Cart() {
                     {/* Price — shown here on mobile only, right column handles desktop */}
                     <p className="md:hidden text-black text-sm mt-1">{formatPrice(item.price)}</p>
 
-                    <p className="text-gray-500 text-sm mt-2 md:mt-1">Size: {item.size}</p>
+                    <p className="text-gray-500 text-sm mt-2 md:mt-1">{item.size ? `Size: ${item.size}` : ''}</p>
                     {item.color && <p className="text-gray-500 text-sm">Color: {item.color}</p>}
 
                     {/* Qty + Remove — mobile position, right under size/color */}

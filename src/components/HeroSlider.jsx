@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from 'react';
 const slides = [
   {
     id: 'slide-1',
-    image: '/images/main.png',
+    image: '/images/hero1.jpg',
     layout: 'split-cascade',
     tag: 'New Drops',
     title: ['Every', 'Vibe Wear', 'piece is a', 'Statement'],

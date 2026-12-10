@@ -11,7 +11,7 @@ import { productPath, extractProductId } from '../lib/productUrl';
 const SITE_URL = 'https://vibewear.online';
 
 const BASE = import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
-const ALL_SIZES = ['S', 'M', 'L', 'XL', 'XXL'];
+import { getSizes } from '../lib/sizes';
 const BRAND_LABEL = 'Vibe Wear';
 
 export default function ProductDetail() {
@@ -86,7 +86,7 @@ export default function ProductDetail() {
   };
 
   const handleAddToCart = () => {
-    if (product.sizes?.length > 0 && !selectedSize) {
+    if (getSizes(product).length > 0 && !selectedSize) {
       setSizeError(true);
       return;
     }
@@ -227,34 +227,26 @@ export default function ProductDetail() {
             <div style={{ borderTop: '1px solid #eee', marginBottom: '20px' }} />
 
             {/* Size */}
-            {product.sizes?.length > 0 && (
+            {getSizes(product).length > 0 && (
               <div style={{ marginBottom: '22px' }}>
                 <p style={{ fontSize: '0.8rem', color: sizeError ? '#e53e3e' : '#000', marginBottom: '10px' }}>
                   Size{selectedSize ? `: ${selectedSize}` : ''} <span style={{ color: sizeError ? '#e53e3e' : '#aaa' }}>(required)</span>
                 </p>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                  {ALL_SIZES.map(size => {
-                    const available = product.sizes.includes(size);
+                  {getSizes(product).map(size => {
                     const selected = selectedSize === size;
                     return (
-                      <button key={size} disabled={!available}
+                      <button key={size}
                         onClick={() => { setSelectedSize(size); setSizeError(false); }}
                         style={{
-                          position: 'relative', width: '48px', height: '40px',
+                          minWidth: '48px', height: '40px', padding: '0 10px',
                           border: '1px solid', borderColor: sizeError && !selected ? '#e53e3e' : (selected ? '#000' : '#e5e5e5'),
                           background: selected ? '#000' : '#fff',
-                          color: available ? (selected ? '#fff' : '#000') : '#ccc',
+                          color: selected ? '#fff' : '#000',
                           fontSize: '0.8rem', fontWeight: 500,
-                          cursor: available ? 'pointer' : 'not-allowed',
-                          overflow: 'hidden',
+                          cursor: 'pointer',
                         }}>
                         {size}
-                        {!available && (
-                          <span style={{
-                            position: 'absolute', left: '-4px', top: '50%', width: '58px', height: '1px',
-                            background: '#ccc', transform: 'rotate(-24deg)',
-                          }} />
-                        )}
                       </button>
                     );
                   })}

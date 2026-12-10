@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useCart } from '../context/CartContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { optimizeImage } from '../lib/optimizeImage';
+import { getSizes } from '../lib/sizes';
 
 // Opens from a "Curated For You" card. Shows every piece in the fit with its own
 // price, a checkbox (so a shopper can skip a piece) and a size picker (required
@@ -23,7 +24,7 @@ export default function FitQuickAddModal({ fit, onClose, onAdded }) {
   const handleAdd = () => {
     const newErrors = {};
     chosen.forEach(i => {
-      if (i.sizes?.length > 0 && !sizes[i._id]) newErrors[i._id] = true;
+      if (getSizes(i).length > 0 && !sizes[i._id]) newErrors[i._id] = true;
     });
     setErrors(newErrors);
     if (chosen.length === 0 || Object.keys(newErrors).length > 0) return;
@@ -65,10 +66,10 @@ export default function FitQuickAddModal({ fit, onClose, onAdded }) {
                   </div>
                 </label>
 
-                {on && i.sizes?.length > 0 && (
+                {on && getSizes(i).length > 0 && (
                   <div className="mt-2 ml-7">
                     <div className="flex flex-wrap gap-2">
-                      {i.sizes.map(s => (
+                      {getSizes(i).map(s => (
                         <button key={s} type="button"
                           onClick={() => { setSizes(p => ({ ...p, [i._id]: s })); setErrors(p => ({ ...p, [i._id]: false })); }}
                           className={`min-w-[40px] px-2 py-1.5 text-xs border ${sizes[i._id] === s ? 'bg-black text-white border-black' : 'bg-white text-black border-gray-300 hover:border-black'}`}>

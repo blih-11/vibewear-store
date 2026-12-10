@@ -115,7 +115,7 @@ export default function OrderSuccess() {
                   <img src={item.image} alt={item.name} className="w-10 h-12 object-cover rounded-lg flex-shrink-0" />
                   <div className="flex-1 min-w-0">
                     <p className="text-brand-cream text-xs font-medium line-clamp-1">{item.name}</p>
-                    <p className="text-brand-muted text-xs">{item.size} · {item.color} · x{item.quantity}</p>
+                    <p className="text-brand-muted text-xs">{[item.size, item.color, `x${item.quantity}`].filter(Boolean).join(' · ')}</p>
                   </div>
                 </div>
               ))}
