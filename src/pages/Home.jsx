@@ -3,7 +3,7 @@ import { useEffect, useState, useRef } from 'react';
 import Seo from '../components/Seo';
 import { useCart } from '../context/CartContext';
 import { useCurrency } from '../context/CurrencyContext';
-import HeroBanners from '../components/HeroBanners';
+import HeroImageSlider from '../components/HeroImageSlider';
 import NewArrivalsShowcase from '../components/NewArrivalsShowcase';
 import FeatureBanner from '../components/FeatureBanner';
 import FitsShowcase from '../components/FitsShowcase';
@@ -323,7 +323,12 @@ export default function Home() {
       />
 
       {/* Hero */}
-      <HeroBanners />
+      <HeroImageSlider />
+
+      {/* Everything after the hero sits in one white layer. The hero is pinned behind the page, so any
+          gap between sections (margins, e.g. around Shop the Look) would otherwise show it through.
+          flow-root stops child margins from escaping this layer. */}
+      <div style={{ position: 'relative', background: '#fff', display: 'flow-root' }}>
 
       {!serverLoaded && (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '8px', background: '#f8f8f8', borderBottom: '1px solid #f0f0f0' }}>
@@ -355,9 +360,10 @@ export default function Home() {
       <FeatureBanner
         title="NEW SEASON"
         to="/products"
-        desktopImage="/images/feature-banner2-desktop.jpg"
-        mobileImage="/images/OP3.jpg"
-        shade={0.5}
+        desktopImage="/images/fit-banner-desktop.jpg"
+        mobileImage="/images/fit-banner-mobile.jpg"
+        shade={0.4}
+        tone="dark"
       />
 
       {/* Shop the Look — outfit photos with a + button that opens a side panel (managed in Admin > Shop the Look) */}
@@ -446,6 +452,7 @@ export default function Home() {
           </div>
         </div>
       </section>
+      </div>
 
       <style>{`
         @keyframes spin { to { transform: rotate(360deg); } }

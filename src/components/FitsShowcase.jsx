@@ -40,7 +40,7 @@ export default function FitsShowcase({ fits = [], products = [], loading = false
     }
     const p = e.data;
     return (
-      <ProductTile key={p._id} image={optimizeImage(p.image, { width: 700 })} name={p.name}
+      <ProductTile key={p._id} image={optimizeImage(p.image, { width: 700 })} images={p.images} name={p.name}
         soldOut={p.inStock === false} price={formatPrice(p.price)}
         onClick={() => navigate(`/products/${p._id || p.id}`)} />
     );

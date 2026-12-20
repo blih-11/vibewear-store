@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { optimizeImage } from '../lib/optimizeImage';
 
 // Shared product card layout for the home page sections (New Arrivals, Top Products,
 // Curated For You).
@@ -58,6 +59,17 @@ export function ProductGrid({ children, layout = 'slider', mobileColumns = 2, de
         .pg--one .pt__img { aspect-ratio: 4 / 5; }
         .pg-track { display: none; }
 
+        .pt__img--gallery { position: relative; display: block; }
+        .pt__img--gallery img { padding-bottom: 11%; }  /* room under the photo for the dots */
+        .pt__track { display: flex; width: 100%; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
+          scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+        .pt__track::-webkit-scrollbar { display: none; }
+        .pt__slide { flex: 0 0 100%; height: 100%; scroll-snap-align: center; scroll-snap-stop: always; display: flex; align-items: center; justify-content: center; }
+        .pt__dots { position: absolute; left: 0; right: 0; bottom: 10px; display: flex; justify-content: center; gap: 6px; pointer-events: none; }
+        .pt__dot { pointer-events: auto; position: relative; width: 7px; height: 7px; padding: 0; border: none; border-radius: 50%; background: #b8b8b8; cursor: pointer; }
+        .pt__dot::after { content: ''; position: absolute; inset: -7px; }
+        .pt__dot.is-on { background: #000; }
+
         .pt__skel { background: linear-gradient(90deg, #ececec 25%, #f4f4f4 37%, #ececec 63%); background-size: 400% 100%; animation: pt-shimmer 1.4s ease infinite; }
         @keyframes pt-shimmer { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
 
@@ -67,6 +79,8 @@ export function ProductGrid({ children, layout = 'slider', mobileColumns = 2, de
           .pt { flex: 0 0 auto; width: calc((100% - 66px) / 4); scroll-snap-align: start; margin-bottom: 0; }
           .pt__img { aspect-ratio: 4 / 5; }
           .pt__img img { padding: 12%; }
+          .pt__dots { bottom: 16px; gap: 7px; }
+          .pt__img--gallery img { padding-bottom: 14%; }
           .pt__info { padding: 28px 0 0; display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
           .pt__name { flex: 1; min-width: 0; font-size: 15px; line-height: 20px; }
           .pt__price { margin: 0; font-size: 15px; line-height: 20px; white-space: nowrap; text-align: right; }
@@ -94,13 +108,59 @@ export function ProductGrid({ children, layout = 'slider', mobileColumns = 2, de
 }
 
 // One card. `price` can be text or JSX. `soldOut` swaps the price for SOLD OUT.
-export function ProductTile({ image, name, price, soldOut = false, onClick }) {
+// Pass `images` (the product's photo list): with 2 or more, the card becomes a swipeable
+// carousel with small dots under the photo. With 0 or 1, it shows `image` as before.
+export function ProductTile({ image, images, name, price, soldOut = false, onClick }) {
+  const list = images && images.length ? images : null;
+  const single = list && list.length === 1 ? optimizeImage(list[0], { width: 600 }) : image;
+
   return (
     <div className="pt" onClick={onClick}>
-      <div className="pt__img"><img src={image} alt={name} loading="lazy" /></div>
+      {list && list.length > 1
+        ? <TileGallery images={list.map(src => optimizeImage(src, { width: 600 }))} name={name} />
+        : <div className="pt__img"><img src={single} alt={name} loading="lazy" /></div>}
       <div className="pt__info">
         <p className="pt__name">{name}</p>
         <p className="pt__price">{soldOut ? 'SOLD OUT' : price}</p>
+      </div>
+    </div>
+  );
+}
+
+// Swipe sideways (or tap a dot) to move between a product's photos.
+function TileGallery({ images, name }) {
+  const trackRef = useRef(null);
+  const raf = useRef(0);
+  const [active, setActive] = useState(0);
+
+  const onScroll = () => {
+    cancelAnimationFrame(raf.current);
+    raf.current = requestAnimationFrame(() => {
+      const el = trackRef.current;
+      if (el && el.clientWidth) setActive(Math.round(el.scrollLeft / el.clientWidth));
+    });
+  };
+  const goTo = (e, i) => {
+    e.stopPropagation(); // tapping a dot must not open the product
+    const el = trackRef.current;
+    if (el) el.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' });
+  };
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+
+  return (
+    <div className="pt__img pt__img--gallery">
+      <div className="pt__track" ref={trackRef} onScroll={onScroll}>
+        {images.map((src, i) => (
+          <div className="pt__slide" key={i}>
+            <img src={src} alt={i === 0 ? name : ''} loading="lazy" draggable="false" />
+          </div>
+        ))}
+      </div>
+      <div className="pt__dots">
+        {images.map((_, i) => (
+          <button key={i} type="button" className={`pt__dot${i === active ? ' is-on' : ''}`}
+            aria-label={`Show photo ${i + 1} of ${images.length}`} onClick={e => goTo(e, i)} />
+        ))}
       </div>
     </div>
   );

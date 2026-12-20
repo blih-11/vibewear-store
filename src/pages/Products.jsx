@@ -170,6 +170,7 @@ export default function Products() {
                 <ProductTile
                   key={p._id}
                   image={optimizeImage(p.image, { width: 600 })}
+                  images={p.images}
                   name={p.name}
                   soldOut={p.inStock === false}
                   price={formatPrice(p.price)}

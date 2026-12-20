@@ -12,6 +12,7 @@ const SITE_URL = 'https://vibewear.online';
 
 const BASE = import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
 import { getSizes } from '../lib/sizes';
+import ImageLightbox from '../components/ImageLightbox';
 const BRAND_LABEL = 'Vibe Wear';
 
 export default function ProductDetail() {
@@ -29,6 +30,26 @@ export default function ProductDetail() {
   const [quantity, setQuantity] = useState(1);
   const [sizeError, setSizeError] = useState(false);
   const imgRefs = useRef([]);
+  const sliderRef = useRef(null);
+  const [lightbox, setLightbox] = useState(null); // index of the photo open full screen, or null
+
+  // Mobile slider: keep the thumbnail highlight in step with the swipe
+  const onSliderScroll = (e) => {
+    const el = e.currentTarget;
+    const i = Math.round(el.scrollLeft / el.clientWidth);
+    if (i !== selectedImg) setSelectedImg(i);
+  };
+  const slideTo = (i) => {
+    setSelectedImg(i);
+    const el = sliderRef.current;
+    if (el) el.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' });
+  };
+  const closeLightbox = (i) => {
+    setLightbox(null);
+    setSelectedImg(i);
+    const el = sliderRef.current;
+    if (el) el.scrollLeft = i * el.clientWidth; // phones; harmless on desktop
+  };
 
   useEffect(() => {
     setLoading(true);
@@ -180,10 +201,10 @@ export default function ProductDetail() {
 
             <div className="pd-main-images">
               {images.map((img, i) => (
-                <div key={i} ref={el => imgRefs.current[i] = el}
+                <div key={i} ref={el => imgRefs.current[i] = el} onClick={() => setLightbox(i)}
                   style={{
                     width: '100%', aspectRatio: '4/5', maxHeight: '80vh', overflow: 'hidden', background: '#f8f8f8',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'zoom-in',
                   }}>
                   <img src={optimizeImage(img, { width: 1000 })} alt={product.name}
                     style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', mixBlendMode: 'multiply' }} />
@@ -194,17 +215,22 @@ export default function ProductDetail() {
 
           {/* ── Mobile gallery: one large main image + horizontal thumbnail strip below ── */}
           <div className="pd-gallery-mobile">
-            <div style={{
-              width: '100%', aspectRatio: '4/5', maxHeight: '65vh', overflow: 'hidden', background: '#f8f8f8',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}>
-              <img src={optimizeImage(images[selectedImg] || product.image, { width: 900 })} alt={product.name}
-                style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', mixBlendMode: 'multiply' }} />
+            <div style={{ position: 'relative' }}>
+              <div className="pd-slider" ref={sliderRef} onScroll={onSliderScroll}>
+                {images.map((img, i) => (
+                  <div key={i} className="pd-slide" onClick={() => setLightbox(i)}>
+                    <img src={optimizeImage(img, { width: 900 })} alt={product.name} draggable={false}
+                      loading={i === 0 ? 'eager' : 'lazy'}
+                      style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', mixBlendMode: 'multiply' }} />
+                  </div>
+                ))}
+              </div>
+              {images.length > 1 && <span className="pd-slider-count">{selectedImg + 1} / {images.length}</span>}
             </div>
             {images.length > 1 && (
               <div className="pd-thumbs-mobile">
                 {images.map((img, i) => (
-                  <button key={i} onClick={() => setSelectedImg(i)}
+                  <button key={i} onClick={() => slideTo(i)}
                     style={{
                       width: '64px', height: '80px', flexShrink: 0, overflow: 'hidden', padding: 0, cursor: 'pointer',
                       border: '2px solid', borderColor: selectedImg === i ? '#000' : '#e5e5e5', background: '#f8f8f8',
@@ -215,6 +241,10 @@ export default function ProductDetail() {
               </div>
             )}
           </div>
+
+          {lightbox !== null && (
+            <ImageLightbox images={images} index={lightbox} name={product.name} onClose={closeLightbox} />
+          )}
 
           {/* ── Info ── */}
           <div className="pd-info">
@@ -357,6 +387,15 @@ export default function ProductDetail() {
           position: sticky;
           top: 84px;
         }
+
+        /* Mobile photo slider: swipe sideways, tap a photo to open it full screen */
+        .pd-slider { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+          -webkit-overflow-scrolling: touch; background: #f8f8f8; }
+        .pd-slider::-webkit-scrollbar { display: none; }
+        .pd-slide { flex: 0 0 100%; aspect-ratio: 4/5; max-height: 65vh; scroll-snap-align: start; scroll-snap-stop: always;
+          overflow: hidden; display: flex; align-items: center; justify-content: center; cursor: zoom-in; }
+        .pd-slider-count { position: absolute; right: 10px; bottom: 10px; padding: 3px 9px; border-radius: 999px;
+          background: rgba(255,255,255,0.85); font-size: 11px; letter-spacing: 0.08em; pointer-events: none; }
 
         /* Mobile gallery hidden on desktop by default */
         .pd-gallery-mobile { display: none; }

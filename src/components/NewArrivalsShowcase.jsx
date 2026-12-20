@@ -27,6 +27,7 @@ export default function NewArrivalsShowcase({
               <ProductTile
                 key={p._id}
                 image={optimizeImage(p.image, { width: 600 })}
+                images={p.images}
                 name={p.name}
                 soldOut={p.inStock === false}
                 price={showOriginalPrice && p.originalPrice > p.price

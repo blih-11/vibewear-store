@@ -2,8 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 
 const slides = [
-  { id: 'slide-2', image: '/images/store-interior-1.jpg' },
-  { id: 'slide-3', image: '/images/store-interior-2.jpg' },
+  { id: 'slide-2', image: '/images/SHINI.jpg' },
+  { id: 'slide-3', image: '/images/JK2.jpg' },
 ];
 
 const AUTOPLAY_MS = 5500;

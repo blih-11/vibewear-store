@@ -3,14 +3,14 @@ import { Link } from 'react-router-dom';
 // "Discover more" category tiles: light grey tiles, product photo in the middle,
 // category name in capitals at the bottom left.
 //   Phone: 2 per row.   Desktop: 4 per row.
-// Same categories and links as before (each goes to /products?filter=<id>).
+// Each tile goes to /products?filter=<id>. The id must match the category's slug in the admin.
 export default function CategoryShowcase({
   heading = 'DISCOVER MORE',
   categories = [
-    { id: 'tees',         label: 'Graphic Tees', image: '/images/products/img_200.jpg' },
-    { id: 'bottoms',      label: 'Bottoms',      image: '/images/products/img_83.jpg' },
-    { id: 'outerwear',    label: 'Outerwear',    image: '/images/products/img_94.jpg' },
-    { id: 'new-arrivals', label: 'Accessories',  image: '/images/products/img_68.jpg' },
+    { id: 'tees',        label: 'Graphic Tees', image: '/images/products/img_72.png' },
+    { id: 'bottoms',     label: 'Bottoms',      image: '/images/products/img_70.png' },
+    { id: 'shoes',       label: 'SHOES',        image: '/images/products/img_73.png' },
+    { id: 'accessories', label: 'Accessories',  image: '/images/products/img_68.jpg' },
   ],
 }) {
   return (
