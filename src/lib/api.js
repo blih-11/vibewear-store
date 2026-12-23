@@ -33,10 +33,46 @@ export async function verifyAdminToken(token) {
 }
 
 // ── Products ──────────────────────────────────────────────────────────────────
-export async function fetchProducts(params = {}) {
-  const qs = new URLSearchParams(params).toString();
-  const res = await fetch(`${BASE}/products${qs ? '?' + qs : ''}`, { cache: 'no-store' });
-  return res.json();
+// Product list: cached in memory + sessionStorage for 30s, one shared request
+// when several components ask at once (Home, Search, Fit Studio all do), and the
+// long `description` is left out (?lite=1) because only the product page needs it.
+//   onStale(data) — called straight away with the last known list (even if old)
+//                   so the page can paint instantly while fresh data loads.
+//   force         — skip the cache (e.g. right after checkout).
+const PRODUCTS_TTL_MS = 30_000;
+const productCache = new Map();    // key -> { at, data }
+const productInflight = new Map(); // key -> Promise
+
+const readStored = (key) => { try { const r = sessionStorage.getItem(key); return r ? JSON.parse(r) : null; } catch { return null; } };
+const writeStored = (key, val) => { try { sessionStorage.setItem(key, JSON.stringify(val)); } catch { /* storage full / blocked */ } };
+
+export async function fetchProducts(params = {}, { force = false, onStale } = {}) {
+  const qs = new URLSearchParams({ lite: '1', ...params }).toString();
+  const key = `vw:products:${qs}`;
+
+  const entry = productCache.get(key) || readStored(key);
+  if (entry) productCache.set(key, entry);
+
+  if (entry && !force && Date.now() - entry.at < PRODUCTS_TTL_MS) return entry.data;
+  if (entry && onStale) onStale(entry.data);
+
+  if (productInflight.has(key)) return productInflight.get(key);
+
+  const req = fetch(`${BASE}/products?${qs}`)
+    .then(r => r.json())
+    .then(data => {
+      if (data?.success) {
+        const fresh = { at: Date.now(), data };
+        productCache.set(key, fresh);
+        writeStored(key, fresh);
+      }
+      return data;
+    })
+    .catch(err => { if (entry) return entry.data; throw err; }) // offline / server asleep: show last known list
+    .finally(() => productInflight.delete(key));
+
+  productInflight.set(key, req);
+  return req;
 }
 
 export async function createProduct(formData) {

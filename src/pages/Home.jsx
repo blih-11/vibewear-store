@@ -11,6 +11,7 @@ import InstagramEmbed from '../components/InstagramEmbed';
 import StoreShowcase from '../components/StoreShowcase';
 import CategoryShowcase from '../components/CategoryShowcase';
 import ShopTheLook from '../components/ShopTheLook';
+import BuildYourFitSection from '../components/BuildYourFitSection';
 import { igSliderImages } from '../data/products';
 import { fetchProducts, fetchFits, fetchLooks, fetchInstagramPosts, bookAppointment } from '../lib/api';
 
@@ -347,8 +348,11 @@ export default function Home() {
         <NewArrivalsShowcase products={topProducts} loading={!serverLoaded} title="Top Products" limit={null} />
       )}
 
-      {/* Feature banner — big photo with title and Shop now, sits right after Top Products */}
-      <FeatureBanner />
+      {/* Build Your Fit — the live 3D studio, embedded (loads when scrolled near). Move this block to put it elsewhere on the page. */}
+      <BuildYourFitSection />
+
+      {/* Feature banner ("THE SUEDE BAG") — switched off for now. To bring it back, delete the comment markers around the line below. */}
+      {/* <FeatureBanner /> */}
 
       {/* Curated For You — full-fit / complete-outfit products (same underlying "fullfit" tag as
           before). Sales used to sit here; it's been moved into its own nav-bar section instead. */}

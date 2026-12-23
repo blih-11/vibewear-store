@@ -1,0 +1,78 @@
+{
+  "_readme": "Build Your Fit. One entry per reusable 3D garment TEMPLATE (not per product). Any store product whose category/tags/name contain an 'include' word (and none of the 'exclude' words) can be tried on with that template; the studio wraps the product's own photos (image 1 = front, image 2 = back) onto it. To support a new garment type (hoodie, jacket...): export its GLB to /public/models, add an entry here. No per-product work.",
+  "templates": [
+    {
+      "id": "tee",
+      "slot": "top",
+      "modelUrl": "/models/top-tee.glb",
+      "include": [
+        "tee",
+        "t-shirt",
+        "tshirt"
+      ],
+      "exclude": [
+        "tank",
+        "sleeveless",
+        "hoodie",
+        "sweater",
+        "sweatshirt",
+        "jacket",
+        "vest",
+        "polo",
+        "crewneck"
+      ]
+    },
+    {
+      "id": "pants",
+      "slot": "bottom",
+      "modelUrl": "/models/bottom-cargo.glb",
+      "skipMaterials": [
+        "8469829"
+      ],
+      "include": [
+        "pant",
+        "jean",
+        "trouser",
+        "cargo",
+        "chino"
+      ],
+      "exclude": [
+        "short",
+        "skirt"
+      ],
+      "warp": "silhouette"
+    }
+  ],
+  "skinTones": [
+    {
+      "id": "original",
+      "label": "Original",
+      "hex": null
+    },
+    {
+      "id": "light",
+      "label": "Light",
+      "hex": "#e6b48c"
+    },
+    {
+      "id": "medium",
+      "label": "Medium",
+      "hex": "#cf9a6e"
+    },
+    {
+      "id": "brown",
+      "label": "Brown",
+      "hex": "#9a6a45"
+    },
+    {
+      "id": "deep",
+      "label": "Deep",
+      "hex": "#6b4430"
+    },
+    {
+      "id": "dark",
+      "label": "Dark",
+      "hex": "#47301f"
+    }
+  ]
+}

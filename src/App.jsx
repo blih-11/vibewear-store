@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, useLocation, Navigate } from 'react-router-dom';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, lazy, Suspense } from 'react';
 import { CartProvider } from './context/CartContext';
 import { CurrencyProvider } from './context/CurrencyContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -20,6 +20,9 @@ import Auth from './pages/Auth';
 import Orders from './pages/Orders';
 import { trackActivity } from './lib/api';
 import { getGuestId } from './lib/guestId';
+
+// three.js is a big download, so the studio is its own chunk: only loaded when someone opens /studio.
+const FitStudio = lazy(() => import('./pages/FitStudio'));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -66,6 +69,7 @@ function AppContent() {
           <Route path="/order-success" element={<OrderSuccess />} />
           <Route path="/auth"          element={<Auth />} />
           <Route path="/orders"        element={<Orders />} />
+          <Route path="/studio"        element={<Suspense fallback={<PageLoader />}><FitStudio /></Suspense>} />
           <Route path="/contact"       element={<Contact />} />
           <Route path="*"              element={<Navigate to="/" replace />} />
         </Routes>

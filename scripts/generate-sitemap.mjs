@@ -19,6 +19,7 @@ const today = new Date().toISOString().split('T')[0];
 const staticRoutes = [
   { path: '/',         changefreq: 'daily',   priority: '1.0', lastmod: today },
   { path: '/products', changefreq: 'daily',   priority: '0.9', lastmod: today },
+  { path: '/studio',   changefreq: 'monthly', priority: '0.6', lastmod: today },
   { path: '/contact',  changefreq: 'monthly', priority: '0.5', lastmod: today },
 ];
 

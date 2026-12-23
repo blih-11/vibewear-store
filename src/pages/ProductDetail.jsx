@@ -7,6 +7,7 @@ import PageLoader from '../components/PageLoader';
 import Seo from '../components/Seo';
 import { optimizeImage } from '../lib/optimizeImage';
 import { productPath, extractProductId } from '../lib/productUrl';
+import { fetchProducts } from '../lib/api';
 
 const SITE_URL = 'https://vibewear.online';
 
@@ -64,22 +65,30 @@ export default function ProductDetail() {
       setRelated(rel);
     };
 
+    // Show the product as soon as ITS request returns; the "related" list loads
+    // afterwards from the shared cached list instead of blocking the whole page.
+    let cancelled = false;
     fetch(`${BASE}/products/${id}`)
       .then(r => r.json())
       .then(data => {
+        if (cancelled) return;
         if (data.success && data.product) {
-          return fetch(`${BASE}/products`)
-            .then(r => r.json())
-            .then(all => {
-              applyProduct(data.product, all.success ? all.products : []);
-            });
+          applyProduct(data.product, []);
+          setLoading(false);
+          fetchProducts()
+            .then(all => { if (!cancelled && all.success) applyProduct(data.product, all.products); })
+            .catch(() => {});
+          return;
         }
         setProduct(null);
+        setLoading(false);
       })
       .catch(() => {
+        if (cancelled) return;
         setProduct(null);
-      })
-      .finally(() => setLoading(false));
+        setLoading(false);
+      });
+    return () => { cancelled = true; };
   }, [id]);
 
   // Old links (bare id, or a slug from before the product was renamed) → redirect to the canonical address

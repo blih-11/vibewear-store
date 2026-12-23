@@ -148,6 +148,14 @@ export default function Navbar() {  const [scrolled, setScrolled] = useState(fal
             </Link>
 
             <Link
+              to="/studio"
+              className="zttw-nav__link"
+              style={{ color: iconColor, borderBottomColor: isActive('/studio') ? iconColor : 'transparent' }}
+            >
+              Build Your Fit
+            </Link>
+
+            <Link
               to="/contact"
               className="zttw-nav__link"
               style={{ color: iconColor, borderBottomColor: isActive('/contact') ? iconColor : 'transparent' }}
@@ -363,6 +371,17 @@ export default function Navbar() {  const [scrolled, setScrolled] = useState(fal
             }}
           >
             Sales
+          </Link>
+
+          <Link
+            to="/studio"
+            onClick={() => setMenuOpen(false)}
+            style={{
+              display: 'block', padding: '1rem 0', borderBottom: '1px solid #e0e0e0', textDecoration: 'none',
+              color: '#333', fontSize: '0.9rem', letterSpacing: '0.06em', textTransform: 'uppercase',
+            }}
+          >
+            Build Your Fit
           </Link>
 
           <Link

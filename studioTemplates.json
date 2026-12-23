@@ -1,0 +1,30 @@
+{
+  "_readme": "Build Your Fit. One entry per reusable 3D garment TEMPLATE (not per product). Any store product whose category/tags/name contain an 'include' word (and none of the 'exclude' words) can be tried on with that template; the studio wraps the product's own photos (image 1 = front, image 2 = back) onto it. To support a new garment type (hoodie, jacket...): export its GLB to /public/models, add an entry here. No per-product work. FABRIC: a template can carry a 'fabric' block { default, rules:[{fabric, include:[words]}] }: a product whose category/tags/name contains a rule word gets that fabric, otherwise the default. A rule can add \"photo\": \"colour\" to skip photo-wrapping and use just the photo's main colour (plain fabrics). Fabric names (jersey, denim, twill, corduroy) live in src/lib/fit/fabric.js, where roughness, sheen and weave size can be tuned.",
+  "templates": [
+    {
+      "id": "tee",
+      "slot": "top",
+      "modelUrl": "/models/top-tee-boxy.glb",
+      "fabric": { "default": "jersey", "rules": [] },
+      "include": ["tee", "t-shirt", "tshirt"],
+      "exclude": ["tank", "sleeveless", "hoodie", "sweater", "sweatshirt", "jacket", "vest", "polo", "crewneck"]
+    },
+    {
+      "id": "pants",
+      "slot": "bottom",
+      "modelUrl": "/models/bottom-cargo.glb",
+      "skipMaterials": ["8469829"],
+      "fabric": { "default": "twill", "rules": [{ "fabric": "denim", "include": ["denim", "jean"] }, { "fabric": "corduroy", "include": ["corduroy", "cord"], "photo": "colour" }] },
+      "include": ["pant", "jean", "trouser", "cargo", "chino"],
+      "exclude": ["short", "skirt"]
+    }
+  ],
+  "skinTones": [
+    { "id": "original", "label": "Original", "hex": null },
+    { "id": "light",    "label": "Light",    "hex": "#e6b48c" },
+    { "id": "medium",   "label": "Medium",   "hex": "#cf9a6e" },
+    { "id": "brown",    "label": "Brown",    "hex": "#9a6a45" },
+    { "id": "deep",     "label": "Deep",     "hex": "#6b4430" },
+    { "id": "dark",     "label": "Dark",     "hex": "#47301f" }
+  ]
+}

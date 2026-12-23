@@ -1,0 +1,116 @@
+{
+  "_readme": "Build Your Fit catalogue. To make a garment orderable, link it to a real store product: put its Mongo _id in storeProductId (Admin > Products), or leave that empty and set storeProductName to the product's EXACT name in the admin. Price, sizes and the flat-image fallback all come from the live store product, so they are not stored here. variants[].color is the colour name that goes on the cart line and the order. skipMaterials = material-name fragments left untinted when recolouring (the cargo's tiny 6-point pieces). To add the hoodie later: export top-hoodie.glb (same skeleton), put it in /public/models/, and add an entry like the tee. PRINTS: a garment can have 'prints' (a list of transparent PNGs in /public/models/prints/) projected onto it. Per print: side front|back, width in metres, x = metres to the right (as the viewer sees it), y = 0 (top) to 1 (bottom) for the print's centre, rotY = degrees to angle it (sleeves), rotZ = spin, depth = projection depth. Put \"prints\": [] on a variant to show that colour bare, or give a variant its own list.",
+  "products": [
+    {
+      "id": "top-tee",
+      "storeProductId": "6b23966661a8778079be4cf8",
+      "storeProductName": "Boxy Tee",
+      "slot": "top",
+      "modelUrl": "/models/top-tee.glb",
+      "prints": [
+        {
+          "url": "/models/prints/mastermind-39-front.png",
+          "side": "front",
+          "width": 0.343,
+          "x": 0,
+          "y": 0.429,
+          "depth": 0.1
+        },
+        {
+          "url": "/models/prints/mastermind-skull-front-l.png",
+          "side": "front",
+          "width": 0.108,
+          "x": -0.255,
+          "y": 0.255,
+          "rotY": -30,
+          "depth": 0.1,
+          "only": [
+            "sleeve"
+          ]
+        },
+        {
+          "url": "/models/prints/mastermind-skull-front-r.png",
+          "side": "front",
+          "width": 0.108,
+          "x": 0.255,
+          "y": 0.255,
+          "rotY": 30,
+          "depth": 0.1,
+          "only": [
+            "sleeve"
+          ]
+        },
+        {
+          "url": "/models/prints/mastermind-back.png",
+          "side": "back",
+          "width": 0.448,
+          "x": 0,
+          "y": 0.378,
+          "depth": 0.1
+        },
+        {
+          "url": "/models/prints/mastermind-skull-back-l.png",
+          "side": "back",
+          "width": 0.1,
+          "x": -0.255,
+          "y": 0.255,
+          "rotY": -30,
+          "depth": 0.1,
+          "only": [
+            "sleeve"
+          ]
+        },
+        {
+          "url": "/models/prints/mastermind-skull-back-r.png",
+          "side": "back",
+          "width": 0.1,
+          "x": 0.255,
+          "y": 0.255,
+          "rotY": 30,
+          "depth": 0.1,
+          "only": [
+            "sleeve"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "black",
+          "color": "Black",
+          "colorHex": "#111111",
+          "textureUrl": null
+        },
+        {
+          "id": "cream",
+          "color": "Cream",
+          "colorHex": "#efe6d2",
+          "textureUrl": null
+        }
+      ]
+    },
+    {
+      "id": "bottom-cargo",
+      "storeProductId": "6b23a59e0967a5db856ff03e",
+      "storeProductName": "Cargo Pants",
+      "slot": "bottom",
+      "modelUrl": "/models/bottom-cargo.glb",
+      "skipMaterials": [
+        "8469829"
+      ],
+      "variants": [
+        {
+          "id": "olive",
+          "color": "Olive",
+          "colorHex": "#5b6340",
+          "textureUrl": null
+        },
+        {
+          "id": "black",
+          "color": "Black",
+          "colorHex": "#151515",
+          "textureUrl": null
+        }
+      ]
+    }
+  ]
+}

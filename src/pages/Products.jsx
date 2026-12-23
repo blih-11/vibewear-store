@@ -48,7 +48,9 @@ export default function Products() {
   }, [searchParams]);
 
   useEffect(() => {
-    fetchProducts()
+    fetchProducts({}, {
+      onStale: d => { if (d?.success && d.products) { setProducts(d.products); setLoading(false); } },
+    })
       .then(data => { if (data.success && data.products) setProducts(data.products); })
       .catch(() => {})
       .finally(() => setLoading(false));
