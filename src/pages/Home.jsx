@@ -293,9 +293,12 @@ export default function Home() {
   // New Arrivals — admin-curated via the "New Arrivals" section tag. Falls back to
   // the isNew flag (existing behavior) until something's tagged.
   const newArrivalsRaw = products.filter(p => p.category?.includes('new-arrivals'));
-  const newArrivalsAll = (newArrivalsRaw.length > 0 ? newArrivalsRaw : products.filter(p => p.isNew))
-    .slice()
-    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)); // newest first
+  // Positions set in Admin > Home Sections come first in that order; products without a
+  // position lead the list, newest first.
+  const newArrivalsAll = sortBySection(
+    newArrivalsRaw.length > 0 ? newArrivalsRaw : products.filter(p => p.isNew),
+    'new-arrivals'
+  );
 
   const newArrivals = newArrivalsAll.slice(0, SECTION_CAP);
   const newArrivalsOverflow = newArrivalsAll.slice(SECTION_CAP); // the ones bumped off, oldest-of-the-newest first
@@ -306,7 +309,7 @@ export default function Home() {
 
   // Top Products — manually-tagged products first, then New Arrivals overflow
   // fills any remaining slots (deduped), capped at SECTION_CAP total.
-  const topProductsManual = products.filter(p => p.category?.includes('top-products'));
+  const topProductsManual = sortBySection(products.filter(p => p.category?.includes('top-products')), 'top-products');
   const manualIds = new Set(topProductsManual.map(p => p._id));
   const overflowToAdd = newArrivalsOverflow.filter(p => !manualIds.has(p._id));
   const topProducts = [...topProductsManual, ...overflowToAdd].slice(0, SECTION_CAP);
