@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useCurrency } from '../context/CurrencyContext';
 import { optimizeImage } from '../lib/optimizeImage';
-import { ProductGrid, ProductTile, ProductTileSkeleton, HOME_SECTION_LIMIT } from './ProductGrid';
+import { ProductGrid, ProductTile, ProductTileSkeleton } from './ProductGrid';
 import { productPath } from '../lib/productUrl';
 
 export default function NewArrivalsShowcase({
@@ -9,12 +9,13 @@ export default function NewArrivalsShowcase({
   loading = false,
   title = 'New Arrivals',
   viewAllLink = '/products',
+  limit = 8, // most products shown; null = show everything passed in
   brandLabel = 'Vibe Wear', // shown as the small line above each product name — currently unused, see below
   showOriginalPrice = false, // pass true (used by "Sales") to show the struck-through original price alongside the current one
 }) {
   const navigate = useNavigate();
   const { formatPrice } = useCurrency();
-  const shown = products.slice(0, HOME_SECTION_LIMIT); // max 6 per section
+  const shown = limit ? products.slice(0, limit) : products;
 
   return (
     <section className="na-showcase">
@@ -22,7 +23,7 @@ export default function NewArrivalsShowcase({
 
       <ProductGrid>
         {loading
-          ? Array.from({ length: 8 }).map((_, i) => <ProductTileSkeleton key={`na-sk-${i}`} />)
+          ? Array.from({ length: limit || 8 }).map((_, i) => <ProductTileSkeleton key={`na-sk-${i}`} />)
           : shown.map(p => (
               <ProductTile
                 key={p._id}

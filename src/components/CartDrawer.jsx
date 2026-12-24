@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { optimizeImage } from '../lib/optimizeImage';
 
 export default function CartDrawer() {
-  const { cartOpen, setCartOpen, cartItems, cartTotal, removeFromCart, updateQuantity } = useCart();
+  const { cartOpen, setCartOpen, cartItems, cartTotal, removeFromCart, updateQuantity, canIncrease } = useCart();
   const { formatPrice } = useCurrency();
   const navigate = useNavigate();
   const [noteOpen, setNoteOpen] = useState(false);
@@ -56,7 +56,7 @@ export default function CartDrawer() {
                       <div className="flex items-center border border-gray-300">
                         <button onClick={() => updateQuantity(item.key, item.quantity - 1)} className="w-7 h-7 flex items-center justify-center text-black hover:bg-gray-50 text-sm">−</button>
                         <span className="text-black text-sm w-6 text-center">{item.quantity}</span>
-                        <button onClick={() => updateQuantity(item.key, item.quantity + 1)} className="w-7 h-7 flex items-center justify-center text-black hover:bg-gray-50 text-sm">+</button>
+                        <button onClick={() => updateQuantity(item.key, item.quantity + 1)} disabled={!canIncrease(item)} className="disabled:opacity-30 w-7 h-7 flex items-center justify-center text-black hover:bg-gray-50 text-sm">+</button>
                       </div>
                       <button onClick={() => removeFromCart(item.key)} className="text-black text-xs underline hover:opacity-60 transition-opacity">
                         Remove

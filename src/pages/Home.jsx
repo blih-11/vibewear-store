@@ -14,6 +14,7 @@ import ShopTheLook from '../components/ShopTheLook';
 import BuildYourFitSection from '../components/BuildYourFitSection';
 import { igSliderImages } from '../data/products';
 import { fetchProducts, fetchFits, fetchLooks, fetchInstagramPosts, bookAppointment } from '../lib/api';
+import { sortBySection } from '../lib/sectionOrder';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // STORE SHOWCASE PHOTO — edit this path, not StoreShowcase.jsx.
@@ -242,7 +243,8 @@ export default function Home() {
   const [products, setProducts] = useState([]);
   const [serverLoaded, setServerLoaded] = useState(false);
 
-  const fullFitProducts = products.filter(p => p.category?.includes('fullfit'));
+  // Single products ticked into the "Curated For You" section in the admin panel
+  const curatedProducts = sortBySection(products.filter(p => p.category?.includes('curated-for-you')), 'curated-for-you');
   const [fitBundles, setFitBundles] = useState([]); // admin-curated outfits for "Curated For You"
   const [fitsLoaded, setFitsLoaded] = useState(false);
   const [lookItems, setLookItems] = useState([]); // admin-made looks for "Shop the Look"
@@ -298,12 +300,6 @@ export default function Home() {
   const newArrivals = newArrivalsAll.slice(0, SECTION_CAP);
   const newArrivalsOverflow = newArrivalsAll.slice(SECTION_CAP); // the ones bumped off, oldest-of-the-newest first
 
-  // Fits — admin-curated via the "Full Fits" category tag in the admin panel.
-  // No random fallback: if nothing's tagged yet, the section simply doesn't render
-  // (see the conditional render below) rather than showing an arbitrary sample.
-  // Displayed on the homepage as "Curated For You" — the underlying tag/filter
-  // (fullfit) is unchanged, this is just the storefront-facing section title.
-
   // Note: "Sales" no longer has a homepage section — it now lives as its own
   // link in the nav bar (see Navbar.jsx), pointing straight to
   // /products?filter=sales, which does its own isSale/category filtering.
@@ -354,10 +350,9 @@ export default function Home() {
       {/* Feature banner ("THE SUEDE BAG") — switched off for now. To bring it back, delete the comment markers around the line below. */}
       {/* <FeatureBanner /> */}
 
-      {/* Curated For You — full-fit / complete-outfit products (same underlying "fullfit" tag as
-          before). Sales used to sit here; it's been moved into its own nav-bar section instead. */}
-      {(!fitsLoaded || !serverLoaded || fitBundles.length > 0 || fullFitProducts.length > 0) && (
-        <FitsShowcase fits={fitBundles} products={fullFitProducts} loading={!fitsLoaded || !serverLoaded} title="Curated For You" />
+      {/* Curated For You — outfit bundles (Admin > Fits) first, then products in the "Curated For You" section */}
+      {(!fitsLoaded || !serverLoaded || fitBundles.length > 0 || curatedProducts.length > 0) && (
+        <FitsShowcase fits={fitBundles} products={curatedProducts} loading={!fitsLoaded || !serverLoaded} title="Curated For You" />
       )}
 
       {/* Second feature banner */}

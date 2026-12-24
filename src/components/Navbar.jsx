@@ -4,6 +4,7 @@ import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { allProductsEntry } from '../data/categories';
 import { useShopCategories } from '../hooks/useShopCategories';
+import { useLightHero } from '../lib/heroTone';
 
 // Emoji flags don't render reliably on every OS (notably Windows), so we use small
 // flag images from a CDN instead — falls back to the emoji glyph if no country code is set.
@@ -22,6 +23,7 @@ export default function Navbar() {  const [scrolled, setScrolled] = useState(fal
   const shopRef = useRef(null);
 
   const isHome = location.pathname === '/';
+  const lightHero = useLightHero(); // the cream rack hero needs dark nav text
 
   useEffect(() => {
     if (!isHome) {
@@ -65,7 +67,7 @@ export default function Navbar() {  const [scrolled, setScrolled] = useState(fal
   // The mobile menu panel is white and sits behind the top bar, so once it's open the bar
   // needs the same "scrolled" (white bg, dark icons/logo) treatment even if scrolled === false —
   // otherwise a white logo renders over an effectively-white background and disappears.
-  const effectiveScrolled = scrolled || menuOpen;
+  const effectiveScrolled = scrolled || menuOpen || (isHome && lightHero);
 
   const iconColor = effectiveScrolled ? '#111' : '#fff';
   const barColor = iconColor;
@@ -470,6 +472,7 @@ export default function Navbar() {  const [scrolled, setScrolled] = useState(fal
           font-weight: 400;
           padding-bottom: 2px;
           border-bottom: 1.5px solid transparent;
+          white-space: nowrap; /* keep "All Products" / "Build Your Fit" on one line */
           transition: color 0.3s ease, border-color 0.3s ease;
         }
         .zttw-nav__link:hover { border-bottom-color: currentColor; }

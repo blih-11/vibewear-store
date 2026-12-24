@@ -1,3 +1,4 @@
+import { visibleTags } from '../lib/sectionOrder';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
@@ -30,7 +31,7 @@ export default function SearchModal() {
   const results = query.trim().length > 1
     ? allProducts.filter(p =>
         p.name.toLowerCase().includes(query.toLowerCase()) ||
-        p.tags?.some(t => t.toLowerCase().includes(query.toLowerCase())) ||
+        visibleTags(p).some(t => t.toLowerCase().includes(query.toLowerCase())) ||
         p.category?.some(c => c.toLowerCase().includes(query.toLowerCase()))
       ).slice(0, 6)
     : [];

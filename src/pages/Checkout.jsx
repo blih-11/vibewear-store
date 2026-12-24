@@ -336,7 +336,7 @@ export default function Checkout() {
 
     if (orderChannel === 'whatsapp') {
       const lines = cartItems.map(i =>
-        `• ${i.name}${i.size ? ` (${i.size}${i.color ? ', ' + i.color : ''})` : ''} x${i.quantity} — ${formatPrice(i.price * i.quantity)}`
+        `• ${i.name}${i.size || i.color ? ` (${[i.size, i.color].filter(Boolean).join(', ')})` : ''} x${i.quantity} — ${formatPrice(i.price * i.quantity)}`
       ).join('\n');
       const addr = [form.address, form.address2, form.city, form.stateRegion, form.postalCode, form.country].filter(Boolean).join(', ');
       const msg = encodeURIComponent(
@@ -371,7 +371,7 @@ export default function Checkout() {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-black text-sm font-medium line-clamp-1">{item.name}</p>
-                {item.size && <p className="text-gray-400 text-xs mt-0.5">{item.size}{item.color ? ` / ${item.color}` : ''}</p>}
+                {(item.size || item.color) && <p className="text-gray-400 text-xs mt-0.5">{[item.size, item.color].filter(Boolean).join(' / ')}</p>}
               </div>
               <p className="text-black text-sm shrink-0">{formatPrice(item.price * item.quantity)}</p>
             </div>

@@ -22,7 +22,7 @@ const WIDEN = 0.04; // clothes 4% wider so skin doesn't show through
 // ── Which store products can be tried on? ───────────────────────────────────
 // A product matches a template when its categories / tags / name contain one of the template's
 // "include" words and none of its "exclude" words (see data/studioTemplates.json).
-const haystack = (p) => [...(p.category || []), ...(p.tags || []), p.name || ''].join(' ').toLowerCase();
+const haystack = (p) => [...(p.category || []), ...(p.tags || []).filter(t => !String(t).startsWith('pos:')), p.name || ''].join(' ').toLowerCase();
 const hasAny = (text, terms = []) => terms.some((t) => new RegExp(`\\b${t}s?\\b`, 'i').test(text));
 const matchTemplate = (p) => TEMPLATES.find((t) => hasAny(haystack(p), t.include) && !hasAny(haystack(p), t.exclude));
 // Admin > Build Your Fit can override the automatic match per product (p.studio):

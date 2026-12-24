@@ -7,7 +7,7 @@ import { productPath } from '../lib/productUrl';
 
 export default function Cart() {
   const navigate = useNavigate();
-  const { cartItems, cartTotal, removeFromCart, updateQuantity } = useCart();
+  const { cartItems, cartTotal, removeFromCart, updateQuantity, canIncrease } = useCart();
   const { formatPrice } = useCurrency();
   const [noteOpen, setNoteOpen] = useState(false);
   const [note, setNote] = useState('');
@@ -80,7 +80,7 @@ export default function Cart() {
                       <div className="flex items-center border border-gray-300">
                         <button onClick={() => updateQuantity(item.key, item.quantity - 1)} className="w-8 h-8 flex items-center justify-center text-black hover:bg-gray-50">−</button>
                         <span className="w-8 text-center text-sm">{item.quantity}</span>
-                        <button onClick={() => updateQuantity(item.key, item.quantity + 1)} className="w-8 h-8 flex items-center justify-center text-black hover:bg-gray-50">+</button>
+                        <button onClick={() => updateQuantity(item.key, item.quantity + 1)} disabled={!canIncrease(item)} className="disabled:opacity-30 w-8 h-8 flex items-center justify-center text-black hover:bg-gray-50">+</button>
                       </div>
                       <button onClick={() => removeFromCart(item.key)} className="text-black text-xs uppercase tracking-[0.06em] underline">
                         Remove
@@ -94,7 +94,7 @@ export default function Cart() {
                     <div className="flex items-center border border-gray-300">
                       <button onClick={() => updateQuantity(item.key, item.quantity - 1)} className="w-8 h-8 flex items-center justify-center text-black hover:bg-gray-50">−</button>
                       <span className="w-8 text-center text-sm">{item.quantity}</span>
-                      <button onClick={() => updateQuantity(item.key, item.quantity + 1)} className="w-8 h-8 flex items-center justify-center text-black hover:bg-gray-50">+</button>
+                      <button onClick={() => updateQuantity(item.key, item.quantity + 1)} disabled={!canIncrease(item)} className="disabled:opacity-30 w-8 h-8 flex items-center justify-center text-black hover:bg-gray-50">+</button>
                     </div>
                     <button onClick={() => removeFromCart(item.key)} className="text-black text-xs uppercase tracking-[0.06em] underline">
                       Remove

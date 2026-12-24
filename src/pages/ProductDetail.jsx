@@ -13,6 +13,8 @@ const SITE_URL = 'https://vibewear.online';
 
 const BASE = import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
 import { getSizes } from '../lib/sizes';
+import { getMaxQty } from '../lib/stock';
+import { visibleTags } from '../lib/sectionOrder';
 import ImageLightbox from '../components/ImageLightbox';
 const BRAND_LABEL = 'Vibe Wear';
 
@@ -30,6 +32,8 @@ export default function ProductDetail() {
   const [selectedImg, setSelectedImg] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [sizeError, setSizeError] = useState(false);
+  const [selectedColor, setSelectedColor] = useState(null);
+  const [colorError, setColorError] = useState(false);
   const imgRefs = useRef([]);
   const sliderRef = useRef(null);
   const [lightbox, setLightbox] = useState(null); // index of the photo open full screen, or null
@@ -55,6 +59,7 @@ export default function ProductDetail() {
   useEffect(() => {
     setLoading(true);
     setSelectedSize(null); setSelectedImg(0); setQuantity(1); setSizeError(false);
+    setSelectedColor(null); setColorError(false);
 
     const applyProduct = (prod, allProds) => {
       setProduct(prod);
@@ -108,7 +113,12 @@ export default function ProductDetail() {
     </div>
   );
 
+  const maxQty = getMaxQty(product);
+  const soldOut = maxQty === 0;
   const images = product.images?.length > 0 ? product.images : [product.image];
+
+  const colors = product.colors || [];
+  const color = colors.length === 1 ? colors[0] : selectedColor; // a single color needs no choosing
 
   const jumpToImage = (i) => {
     setSelectedImg(i);
@@ -116,11 +126,12 @@ export default function ProductDetail() {
   };
 
   const handleAddToCart = () => {
-    if (getSizes(product).length > 0 && !selectedSize) {
-      setSizeError(true);
-      return;
-    }
-    requestAddToCart(product, selectedSize, null, quantity);
+    const needsSize = getSizes(product).length > 0 && !selectedSize;
+    const needsColor = colors.length > 0 && !color;
+    setSizeError(needsSize);
+    setColorError(needsColor);
+    if (needsSize || needsColor) return;
+    requestAddToCart(product, selectedSize, color || null, quantity);
   };
 
   // Bullet-point description lines, e.g. "*100% Cotton" / "*Boxy Fit" — split on newlines,
@@ -265,6 +276,33 @@ export default function ProductDetail() {
 
             <div style={{ borderTop: '1px solid #eee', marginBottom: '20px' }} />
 
+            {/* Color */}
+            {colors.length > 0 && (
+              <div style={{ marginBottom: '22px' }}>
+                <p style={{ fontSize: '0.8rem', color: colorError ? '#e53e3e' : '#000', marginBottom: '10px' }}>
+                  Color{color ? `: ${color}` : ''}
+                </p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                  {colors.map(c => (
+                    <button key={c} type="button" aria-pressed={color === c}
+                      onClick={() => { setSelectedColor(c); setColorError(false); }}
+                      style={{
+                        minWidth: '48px', height: '40px', padding: '0 12px',
+                        border: '1px solid', borderColor: color === c ? '#000' : (colorError ? '#e53e3e' : '#e5e5e5'),
+                        background: color === c ? '#000' : '#fff',
+                        color: color === c ? '#fff' : '#000',
+                        fontSize: '0.8rem', fontWeight: 500, cursor: 'pointer',
+                      }}>
+                      {c}
+                    </button>
+                  ))}
+                </div>
+                {colorError && (
+                  <p style={{ fontSize: '0.74rem', color: '#e53e3e', marginTop: '8px' }}>Please select a color</p>
+                )}
+              </div>
+            )}
+
             {/* Size */}
             {getSizes(product).length > 0 && (
               <div style={{ marginBottom: '22px' }}>
@@ -303,22 +341,22 @@ export default function ProductDetail() {
                 <button onClick={() => setQuantity(q => Math.max(1, q - 1))}
                   style={{ width: '38px', height: '38px', border: 'none', background: 'none', cursor: 'pointer', fontSize: '1rem', color: '#000' }}>−</button>
                 <span style={{ width: '36px', textAlign: 'center', fontSize: '0.9rem', color: '#000' }}>{quantity}</span>
-                <button onClick={() => setQuantity(q => q + 1)}
-                  style={{ width: '38px', height: '38px', border: 'none', background: 'none', cursor: 'pointer', fontSize: '1rem', color: '#000' }}>+</button>
+                <button onClick={() => setQuantity(q => Math.min(maxQty, q + 1))} disabled={quantity >= maxQty}
+                  style={{ width: '38px', height: '38px', border: 'none', background: 'none', cursor: quantity >= maxQty ? 'default' : 'pointer', opacity: quantity >= maxQty ? 0.3 : 1, fontSize: '1rem', color: '#000' }}>+</button>
               </div>
             </div>
 
             {/* Add to cart */}
-            <button onClick={handleAddToCart} disabled={!product.inStock}
+            <button onClick={handleAddToCart} disabled={soldOut}
               style={{
                 width: '100%', background: '#000', color: '#fff', border: 'none', padding: '15px',
                 fontSize: '0.8rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase',
-                cursor: product.inStock ? 'pointer' : 'not-allowed', opacity: product.inStock ? 1 : 0.4,
+                cursor: soldOut ? 'not-allowed' : 'pointer', opacity: soldOut ? 0.4 : 1,
                 marginBottom: '10px', transition: 'opacity 0.2s',
               }}
-              onMouseEnter={e => { if (product.inStock) e.target.style.opacity = '0.85'; }}
-              onMouseLeave={e => { if (product.inStock) e.target.style.opacity = '1'; }}>
-              {product.inStock ? 'Add to Cart' : 'Out of Stock'}
+              onMouseEnter={e => { if (!soldOut) e.target.style.opacity = '0.85'; }}
+              onMouseLeave={e => { if (!soldOut) e.target.style.opacity = '1'; }}>
+              {soldOut ? 'Out of Stock' : 'Add to Cart'}
             </button>
             <button onClick={() => navigate('/cart')}
               style={{ width: '100%', padding: '13px', border: '1px solid #e5e5e5', background: '#fff', color: '#555', cursor: 'pointer', fontSize: '0.78rem', fontWeight: 600, marginBottom: '28px' }}
@@ -337,9 +375,9 @@ export default function ProductDetail() {
                 ))}
               </div>
             )}
-            {product.tags?.length > 0 && (
+            {visibleTags(product).length > 0 && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '14px' }}>
-                {product.tags.map(tag => (
+                {visibleTags(product).map(tag => (
                   <span key={tag} style={{ background: '#f5f5f5', color: '#888', fontSize: '10px', padding: '4px 10px', textTransform: 'capitalize', letterSpacing: '0.06em' }}>{tag}</span>
                 ))}
               </div>

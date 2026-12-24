@@ -20,8 +20,7 @@ export default function FitsShowcase({ fits = [], products = [], loading = false
     return () => clearTimeout(t);
   }, [toast]);
 
-  // Bundles first, then the existing single products tagged "Full Fits" so nothing that
-  // used to show here disappears when bundles are introduced.
+  // Bundles first, then the single products in the "Curated For You" section.
   const entries = [
     ...fits.map(f => ({ kind: 'fit', data: f })),
     ...products.map(p => ({ kind: 'product', data: p })),

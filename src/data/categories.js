@@ -8,7 +8,6 @@ export const shopCategories = [
   { id: 'hoodies',      label: 'Hoodies' },
   { id: 'bottoms',      label: 'Bottoms' },
   { id: 'accessories',  label: 'Accessories' },
-  { id: 'fullfit',      label: 'Full Fits' },
 ];
 
 export const allProductsEntry = { id: 'all', label: 'All Products' };

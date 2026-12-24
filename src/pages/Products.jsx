@@ -1,3 +1,4 @@
+import { visibleTags } from '../lib/sectionOrder';
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import Seo from '../components/Seo';
@@ -62,7 +63,7 @@ export default function Products() {
       const q = localSearch.toLowerCase();
       list = list.filter(p =>
         p.name?.toLowerCase().includes(q) ||
-        p.tags?.some(t => t.toLowerCase().includes(q)) ||
+        visibleTags(p).some(t => t.toLowerCase().includes(q)) ||
         p.category?.some(c => c.toLowerCase().includes(q))
       );
     }

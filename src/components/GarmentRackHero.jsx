@@ -214,7 +214,7 @@ export default function GarmentRackHero({ products = [], loading = false }) {
   if (phase === 'fallback') return <HeroImageSlider />;
 
   const cur = items[selected]?.product;
-  const typeLine = (p) => [Array.isArray(p.category) ? p.category.find((c) => !/new-arrivals|top-products/i.test(c)) : p.category, p.colors?.[0]].filter(Boolean).join(' · ');
+  const typeLine = (p) => [Array.isArray(p.category) ? p.category.find((c) => !/new-arrivals|top-products|curated-for-you/i.test(c)) : p.category, p.colors?.[0]].filter(Boolean).join(' · ');
   return (
     <section className={`gr${HERO_SETTINGS.pinned ? ' gr--pinned' : ''}`} aria-label="New arrivals">
       <h1 className="gr__sr">{TITLE}</h1>
