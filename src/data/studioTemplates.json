@@ -1,10 +1,95 @@
 {
-  "_readme": "Build Your Fit. One entry per reusable 3D garment TEMPLATE (not per product). Any store product whose category/tags/name contain an 'include' word (and none of the 'exclude' words) can be tried on with that template; the studio wraps the product's own photos (image 1 = front, image 2 = back) onto it. To support a new garment type (hoodie, jacket...): export its GLB to /public/models, add an entry here. No per-product work.",
+  "_readme": "Build Your Fit. One entry per reusable 3D garment TEMPLATE (not per product). Any store product whose category/tags/name contain an 'include' word (and none of the 'exclude' words) can be tried on with that template; the studio wraps the product's own photos (image 1 = front, image 2 = back) onto it. To support a new garment type (hoodie, jacket...): export its GLB to /public/models, add an entry here. No per-product work. FABRIC: a template can carry a 'fabric' block { default, rules:[{fabric, include:[words]}] }: a product whose category/tags/name contains a rule word gets that fabric, otherwise the default. A rule can add \"photo\": \"colour\" to skip photo-wrapping and use just the photo's main colour (plain fabrics). Fabric names (jersey, denim, twill, corduroy) live in src/lib/fit/fabric.js, where roughness, sheen and weave size can be tuned.",
   "templates": [
+    {
+      "id": "tank",
+      "slot": "top",
+      "modelUrl": "/models/top-tank.glb",
+      "fabric": {
+        "default": "jersey",
+        "rules": []
+      },
+      "include": [
+        "sleeveless",
+        "tank",
+        "vest"
+      ],
+      "exclude": [
+        "jacket",
+        "hoodie"
+      ]
+    },
+    {
+      "id": "jacket",
+      "slot": "top",
+      "modelUrl": "/models/outer-jacket.glb",
+      "fabric": {
+        "default": "twill",
+        "rules": []
+      },
+      "include": [
+        "jacket",
+        "bomber",
+        "windbreaker",
+        "coat",
+        "parka"
+      ],
+      "exclude": [
+        "vest",
+        "sleeveless"
+      ]
+    },
+    {
+      "id": "hoodie",
+      "slot": "top",
+      "modelUrl": "/models/top-hoodie.glb",
+      "fabric": {
+        "default": "jersey",
+        "rules": []
+      },
+      "include": [
+        "hoodie",
+        "hoody",
+        "hooded sweatshirt"
+      ],
+      "exclude": [
+        "jacket",
+        "vest"
+      ]
+    },
+    {
+      "id": "longsleeve",
+      "slot": "top",
+      "modelUrl": "/models/top-longsleeve.glb",
+      "fabric": {
+        "default": "jersey",
+        "rules": []
+      },
+      "include": [
+        "long sleeve",
+        "long-sleeve",
+        "longsleeve",
+        "long sleeved",
+        "long-sleeved"
+      ],
+      "exclude": [
+        "hoodie",
+        "sweater",
+        "sweatshirt",
+        "jacket",
+        "vest",
+        "polo",
+        "crewneck"
+      ]
+    },
     {
       "id": "tee",
       "slot": "top",
       "modelUrl": "/models/top-tee.glb",
+      "fabric": {
+        "default": "jersey",
+        "rules": []
+      },
       "include": [
         "tee",
         "t-shirt",
@@ -29,6 +114,26 @@
       "skipMaterials": [
         "8469829"
       ],
+      "fabric": {
+        "default": "twill",
+        "rules": [
+          {
+            "fabric": "denim",
+            "include": [
+              "denim",
+              "jean"
+            ]
+          },
+          {
+            "fabric": "corduroy",
+            "include": [
+              "corduroy",
+              "cord"
+            ],
+            "photo": "colour"
+          }
+        ]
+      },
       "include": [
         "pant",
         "jean",
@@ -39,8 +144,7 @@
       "exclude": [
         "short",
         "skirt"
-      ],
-      "warp": "silhouette"
+      ]
     }
   ],
   "skinTones": [

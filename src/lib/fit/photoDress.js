@@ -8,13 +8,21 @@
 //   3. Finds the garment's outline in each photo and its main fabric colour.
 //   4. Wraps the photo around the template: every point on the 3D garment looks up the matching
 //      point in the photo (front photo on the front half, back photo on the back half), so graphics,
-//      patches, prints, washes and colour all come across. Anywhere the photo has nothing (template
+//      patches, prints, washes and colour all come across. With no back photo the back is plain fabric
+//      colour (reusing the front would mirror its print). Anywhere the photo has nothing (template
 //      is bigger than the product) is filled with the fabric colour, so the garment is never see-through.
+//
+// Options: { isStale, fabric, atlasHeight, mode }.  mode: 'wrap' (default) wraps the photo as described above; 'colour' skips the
+// wrapping and just uses the photo's main fabric colour on the template, with the fabric surface. Use it for plain
+// fabrics (corduroy, chinos): a flat-lay photo has creases and shading baked in, and stretching it over legs looks blotchy.  fabric = createFabric(...) from fabric.js gives the cloth a knit/woven
+// surface and soft sheen (the garment's original millimetre UVs are kept in the 'uv1' attribute for it).
+// atlasHeight = pixel height of the photo atlas (default 1280; higher = sharper prints, more GPU memory).
 //
 // The template only has to be modelled once per garment type (tee, hoodie, pants...). It is fitted to
 // the avatar by construction; the product photos supply everything else.
 
 import * as THREE from 'three';
+import { applyFabric } from './fabric.js';
 
 function loadImage(url) {
   return new Promise((resolve, reject) => {
@@ -67,12 +75,6 @@ function analyse(img) {
   for (let i = 3; i < px.length; i += 4 * 37) if (px[i] < minA) minA = px[i];
   if (minA > 250) { removePlainBackground(px, w, h); ctx.putImageData(data, 0, 0); }
 
-  // Clean the cut-out edge: background removal leaves a 1-2px fringe of half-background pixels, so peel
-  // them off, remember the clean silhouette (used to fit the template to the product's shape), then bleed
-  // the fabric's own colours a few pixels outward so a lookup that lands just outside never shows flat fill.
-  const mask = cleanEdges(px, w, h);
-  ctx.putImageData(data, 0, 0);
-
   // Rows that really belong to the garment body (ignores drawcords, tags, hangers: thin things).
   const rows = new Uint32Array(h);
   for (let y = 0; y < h; y++) { let n = 0; for (let x = 0; x < w; x++) if (px[(y * w + x) * 4 + 3] > 128) n++; rows[y] = n; }
@@ -97,96 +99,122 @@ function analyse(img) {
   bins.forEach((b) => { if (!best || b.n > best.n) best = b; });
   const fill = best ? `rgb(${Math.round(best.r / best.n)},${Math.round(best.g / best.n)},${Math.round(best.b / best.n)})` : '#222';
 
-  return { canvas: c, w, h, body: { x0, x1, y0, y1 }, fill, mask };
+  return { canvas: c, w, h, body: { x0, x1, y0, y1 }, fill };
 }
 
+// Cut every triangle that crosses the front/back divide, so the two photos meet in a clean line instead of a
+// zigzag of whole triangles. All attributes (position, normal, UVs) are interpolated at the cut.
+function splitAtZ(geo, matrixWorld, zMid) {
+  const names = Object.keys(geo.attributes);
+  const out = Object.fromEntries(names.map((n) => [n, []]));
+  const pos = geo.attributes.position;
+  const p = new THREE.Vector3();
+  const read = (i) => ({
+    d: p.fromBufferAttribute(pos, i).applyMatrix4(matrixWorld).z - zMid,
+    at: Object.fromEntries(names.map((n) => {
+      const a = geo.attributes[n];
+      return [n, Array.from({ length: a.itemSize }, (_, c) => a.getComponent(i, c))];
+    })),
+  });
+  const mix = (a, b) => {
+    const t = a.d / (a.d - b.d);
+    return { d: 0, at: Object.fromEntries(names.map((n) => [n, a.at[n].map((v, c) => v + (b.at[n][c] - v) * t)])) };
+  };
+  const emit = (...verts) => verts.forEach((v) => names.forEach((n) => out[n].push(...v.at[n])));
 
-// Peel the fringe, keep the clean silhouette as a mask, then bleed colour outward. Edits px in place.
-function cleanEdges(px, w, h, peel = 2, bleed = 8) {
-  const n = w * h;
-  let mask = new Uint8Array(n);
-  for (let k = 0; k < n; k++) mask[k] = px[k * 4 + 3] > 128 ? 1 : 0;
-  for (let it = 0; it < peel; it++) {
-    const next = new Uint8Array(n);
-    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
-      const k = y * w + x;
-      next[k] = mask[k] && mask[k - 1] && mask[k + 1] && mask[k - w] && mask[k + w] ? 1 : 0;
-    }
-    mask = next;
+  for (let t = 0; t + 2 < pos.count; t += 3) {
+    const v = [read(t), read(t + 1), read(t + 2)];
+    // the corner that is alone on its side of the divide
+    const k = [0, 1, 2].find((i) => v[i].d * v[(i + 1) % 3].d < 0 && v[i].d * v[(i + 2) % 3].d < 0);
+    if (k === undefined) { emit(...v); continue; }
+    const a = v[k], b = v[(k + 1) % 3], c = v[(k + 2) % 3];
+    const ab = mix(a, b), ac = mix(a, c);
+    emit(a, ab, ac);
+    emit(ab, b, c);
+    emit(ab, c, ac);
   }
-  for (let k = 0; k < n; k++) if (!mask[k]) px[k * 4 + 3] = 0;
-  // bleed: each pass gives transparent pixels that touch a filled one the average of their filled neighbours
-  let have = Uint8Array.from(mask);
-  for (let it = 0; it < bleed; it++) {
-    const add = [];
-    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
-      const k = y * w + x;
-      if (have[k]) continue;
-      let r = 0, g = 0, b = 0, c = 0;
-      for (const j of [k - 1, k + 1, k - w, k + w]) if (have[j]) { r += px[j * 4]; g += px[j * 4 + 1]; b += px[j * 4 + 2]; c++; }
-      if (c) add.push(k, r / c, g / c, b / c);
-    }
-    if (!add.length) break;
-    for (let i = 0; i < add.length; i += 4) {
-      const k = add[i]; px[k * 4] = add[i + 1]; px[k * 4 + 1] = add[i + 2]; px[k * 4 + 2] = add[i + 3]; px[k * 4 + 3] = 255; have[k] = 1;
-    }
-  }
-  return mask;
+
+  const result = new THREE.BufferGeometry();
+  names.forEach((n) => result.setAttribute(n, new THREE.Float32BufferAttribute(out[n], geo.attributes[n].itemSize)));
+  return result;
 }
 
-// Horizontal runs [left, right] of "garment" pixels on one row, ignoring specks and healing hairline gaps.
-function rowRuns(mask, w, y, minW, gap) {
-  const runs = [];
-  let start = -1;
-  for (let x = 0; x <= w; x++) {
-    const on = x < w && mask[y * w + x];
-    if (on && start < 0) start = x;
-    if (!on && start >= 0) {
-      if (runs.length && start - runs[runs.length - 1][1] <= gap) runs[runs.length - 1][1] = x - 1;
-      else runs.push([start, x - 1]);
-      start = -1;
+// Bottoms only: fit the photo to the template's outline, row by row and leg by leg, so a narrow photo still
+// reaches the sides of a wider template (no flat panels there).
+// photoRows(S)(ny, side) -> [left, right] in photo pixels for that height (ny: 0 bottom..1 top), side 0 = left leg.
+function photoRows(S) {
+  const { x0, x1, y0, y1 } = S.body;
+  const px = S.canvas.getContext('2d').getImageData(0, 0, S.w, S.h).data;
+  const ROWS = 96;
+  const mid = (x0 + x1) / 2, reach = (x1 - x0) * 0.2;
+  const table = [];
+  for (let r = 0; r <= ROWS; r++) {
+    const y = Math.min(y1, Math.max(y0, Math.round(y1 - (r / ROWS) * (y1 - y0))));
+    const solid = (x) => px[(y * S.w + x) * 4 + 3] > 128;
+    let left = x0, right = x1;
+    while (left < x1 && !solid(left)) left++;
+    while (right > left && !solid(right)) right--;
+    // widest see-through gap near the middle = the space between the legs
+    let gs = 0, ge = 0, start = -1;
+    for (let x = Math.round(mid - reach); x <= Math.round(mid + reach); x++) {
+      if (!solid(x)) { if (start < 0) start = x; if (x - start > ge - gs) { gs = start; ge = x; } } else start = -1;
     }
+    const split = ge - gs > 2;
+    const inset = (a, b) => [a + (b - a) * 0.02, b - (b - a) * 0.02];
+    table.push([inset(left, split ? gs : (left + right) / 2), inset(split ? ge : (left + right) / 2, right)]);
   }
-  return runs.filter((r) => r[1] - r[0] >= minW);
+  return (ny, side) => table[Math.round(Math.min(1, Math.max(0, ny)) * ROWS)][side];
 }
 
-// The template's front silhouette as rows of runs, in 0..1 coordinates across its bounding box.
-function templateRuns(group, box, rows = 420, W = 360) {
-  const sx = box.max.x - box.min.x, sy = box.max.y - box.min.y;
-  const H = rows;
-  const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const ctx = c.getContext('2d', { willReadFrequently: true });
-  ctx.fillStyle = '#fff'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
-  const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+// The template's own outline at each height: rows(ny, side) -> [minX, maxX] in world units.
+function templateRows(group, box, cx) {
+  const ROWS = 48;
+  const height = box.max.y - box.min.y;
+  const table = Array.from({ length: ROWS + 1 }, () => [[Infinity, -Infinity], [Infinity, -Infinity]]);
+  const v = new THREE.Vector3();
   group.traverse((mesh) => {
-    if (!mesh.isMesh || !mesh.geometry?.attributes?.position) return;
-    const pos = mesh.geometry.attributes.position, idx = mesh.geometry.index;
-    const count = idx ? idx.count : pos.count;
-    for (let t = 0; t + 2 < count; t += 3) {
-      for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(pos, idx ? idx.getX(t + k) : t + k).applyMatrix4(mesh.matrixWorld);
-      ctx.beginPath();
-      for (let k = 0; k < 3; k++) {
-        const X = ((v[k].x - box.min.x) / sx) * W, Y = (1 - (v[k].y - box.min.y) / sy) * H;
-        if (k) ctx.lineTo(X, Y); else ctx.moveTo(X, Y);
-      }
-      ctx.closePath(); ctx.fill(); ctx.stroke();
+    const pos = mesh.isMesh && mesh.geometry?.attributes?.position;
+    if (!pos) return;
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+      const cell = table[Math.round(((v.y - box.min.y) / height) * ROWS)]?.[v.x < cx ? 0 : 1];
+      if (cell) { cell[0] = Math.min(cell[0], v.x); cell[1] = Math.max(cell[1], v.x); }
     }
   });
-  const d = ctx.getImageData(0, 0, W, H).data;
-  const m = new Uint8Array(W * H);
-  for (let k = 0; k < W * H; k++) m[k] = d[k * 4 + 3] > 110 ? 1 : 0;
-  const out = [];
-  for (let y = 0; y < H; y++) out.push(rowRuns(m, W, y, 2, 3).map(([l, r]) => [l / (W - 1), r / (W - 1)]));
-  return out;
+  return (ny, side) => {
+    const r = Math.round(Math.min(1, Math.max(0, ny)) * ROWS);
+    for (let d = 0; d <= ROWS; d++) {            // an empty row borrows its nearest neighbour
+      const cell = table[r - d]?.[side][0] !== Infinity ? table[r - d]?.[side] : null;
+      if (cell) return cell;
+      if (table[r + d]?.[side][0] < Infinity) return table[r + d][side];
+    }
+    return [box.min.x, box.max.x];
+  };
 }
-const mirrorRuns = (runs) => runs.map((row) => row.map(([l, r]) => [1 - r, 1 - l]).reverse());
+
+// 'colour' mode: keep the template's own UVs (millimetres) and give every panel the photo's main colour + the fabric surface.
+async function dressPlain(group, frontUrl, { isStale, fabric }) {
+  const img = await loadImage(frontUrl);
+  if (isStale?.()) return null;
+  const { fill } = analyse(img);
+  const colour = new THREE.Color(fill);
+  group.traverse((mesh) => {
+    if (!mesh.isMesh) return;
+    const mat = new THREE.MeshPhysicalMaterial({ color: colour, roughness: 0.92, metalness: 0, side: THREE.DoubleSide });
+    if (fabric) applyFabric(mat, fabric, { channel: 0 });
+    if (Array.isArray(mesh.material)) mesh.material.forEach((m) => m.dispose()); else mesh.material?.dispose();
+    mesh.material = mat;
+  });
+  return { colour: fill, texture: null };
+}
 
 /**
  * @param {THREE.Object3D} group  the garment template, already in the scene (so its world matrices are right)
  * @param {{frontUrl:string, backUrl?:string}} photos
  * @returns {Promise<{ colour:string, texture:THREE.Texture } | null>}  null if it was superseded (isStale)
  */
-export async function dressFromPhotos(group, { frontUrl, backUrl }, { isStale, warp } = {}) {
+export async function dressFromPhotos(group, { frontUrl, backUrl }, { isStale, fabric = null, atlasHeight = 1280, mode = 'wrap' } = {}) {
+  if (mode === 'colour') return dressPlain(group, frontUrl, { isStale, fabric });
   const [fImg, bImg] = await Promise.all([
     loadImage(frontUrl),
     backUrl ? loadImage(backUrl).catch(() => null) : null,   // a missing back photo just means the front is used
@@ -196,10 +224,10 @@ export async function dressFromPhotos(group, { frontUrl, backUrl }, { isStale, w
   const B = bImg ? analyse(bImg) : null;
 
   // One atlas texture: front photo on the left, back photo on the right (a single material, no seams to manage).
-  const H = 1024, gutter = 16;
+  const H = atlasHeight, gutter = 16;
   const fw = Math.round(F.w * (H / F.h));
   const bw = B ? Math.round(B.w * (H / B.h)) : 0;
-  const AW = fw + (B ? gutter + bw : 0);
+  const AW = fw + gutter + (B ? bw : 64);              // no back photo: a small plain patch for the back
   const atlas = document.createElement('canvas'); atlas.width = AW; atlas.height = H;
   const actx = atlas.getContext('2d');
   actx.fillStyle = F.fill; actx.fillRect(0, 0, AW, H);
@@ -219,71 +247,62 @@ export async function dressFromPhotos(group, { frontUrl, backUrl }, { isStale, w
       return [(x0px + px * k) / AW, 1 - (py * k) / H];
     };
   };
+  const front = side(F, 0);
+  const back = B ? side(B, fw + gutter) : null;
 
-  // "silhouette" warp (pants, skirts: anything whose outline differs from the template's): instead of one
-  // box-to-box stretch, each row of the template is stretched onto the same row of the photo's garment, leg by
-  // leg, so the template's edges always land on the product's edges (flares, tapers, wide legs).
   group.updateMatrixWorld(true);
-  const tBox = new THREE.Box3().setFromObject(group);
-  const tRows = warp === 'silhouette' ? templateRuns(group, tBox) : null;
-  const sideWarp = (S, x0px, tpl) => {
-    const k = H / S.h;
-    const minW = S.w * 0.012, gap = S.w * 0.012;
-    const cache = new Map();
-    const photoRuns = (py) => {
-      if (!cache.has(py)) cache.set(py, rowRuns(S.mask, S.w, py, minW, gap));
-      return cache.get(py);
-    };
-    return (nx, ny) => {
-      const py = Math.max(S.body.y0, Math.min(S.body.y1, Math.round(S.body.y1 - ny * (S.body.y1 - S.body.y0))));
-      const T = tpl[Math.max(0, Math.min(tpl.length - 1, Math.round((1 - ny) * (tpl.length - 1))))];
-      const P = photoRuns(py);
-      let px;
-      if (T.length && P.length) {
-        let tl, tr, pl, pr;
-        if (T.length === P.length) {
-          let best = 0, bd = Infinity;                   // the template leg this point belongs to (nearest if outside)
-          T.forEach(([l, r], i) => { const d = nx < l ? l - nx : nx > r ? nx - r : 0; if (d < bd) { bd = d; best = i; } });
-          [tl, tr] = T[best]; [pl, pr] = P[best];
-        } else {                                         // legs touch in one but not the other: use the outer edges
-          tl = T[0][0]; tr = T[T.length - 1][1]; pl = P[0][0]; pr = P[P.length - 1][1];
-        }
-        const t = tr > tl ? Math.max(0, Math.min(1, (nx - tl) / (tr - tl))) : 0.5;
-        px = pl + t * (pr - pl);
-      } else {
-        px = S.body.x0 + nx * (S.body.x1 - S.body.x0);
-      }
-      return [(x0px + px * k) / AW, 1 - (py * k) / H];
-    };
-  };
-  const front = tRows ? sideWarp(F, 0, tRows) : side(F, 0);
-  const back = B ? (tRows ? sideWarp(B, fw + gutter, mirrorRuns(tRows)) : side(B, fw + gutter)) : null;
-
-  const box = tBox;
+  const box = new THREE.Box3().setFromObject(group);
   const zMid = (box.min.z + box.max.z) / 2;
   const sx = box.max.x - box.min.x, sy = box.max.y - box.min.y;
+
+  // A garment whose top edge is below chest height is a bottom: fit its photos to its outline.
+  const isBottom = box.max.y < 1.3;
+  const cx = (box.min.x + box.max.x) / 2;
+  const model = isBottom ? templateRows(group, box, cx) : null;
+  const warp = (S, x0px) => {
+    const rows = photoRows(S), k = H / S.h;
+    return (x, ny, side, mirrored) => {
+      const [a, b] = model(ny, side);
+      let f = Math.min(1, Math.max(0, (x - a) / (b - a || 1)));
+      if (mirrored) f = 1 - f;
+      const [l, r] = rows(ny, mirrored ? 1 - side : side);
+      const py = S.body.y1 - ny * (S.body.y1 - S.body.y0);
+      return [(x0px + (l + f * (r - l)) * k) / AW, 1 - (py * k) / H];
+    };
+  };
+  const frontWarp = isBottom ? warp(F, 0) : null;
+  const backWarp = isBottom && B ? warp(B, fw + gutter) : null;
 
   const v = new THREE.Vector3();
   const materials = [];
   group.traverse((mesh) => {
     if (!mesh.isMesh || !mesh.geometry?.attributes?.position) return;
-    const geo = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+    const flat = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+    const geo = splitAtZ(flat, mesh.matrixWorld, zMid);
+    flat.dispose();
     const pos = geo.attributes.position;
     const uv = new Float32Array(pos.count * 2);
     for (let t = 0; t + 2 < pos.count; t += 3) {
       const w3 = [0, 1, 2].map((k) => v.fromBufferAttribute(pos, t + k).applyMatrix4(mesh.matrixWorld).clone());
-      const isBack = !!back && (w3[0].z + w3[1].z + w3[2].z) / 3 < zMid;
+      const isBack = (w3[0].z + w3[1].z + w3[2].z) / 3 < zMid;
+      // which leg this triangle belongs to (decided once, so no triangle stretches across both)
+      const leg = (w3[0].x + w3[1].x + w3[2].x) / 3 < cx ? 0 : 1;
       for (let k = 0; k < 3; k++) {
         let nx = (w3[k].x - box.min.x) / sx;
         const ny = (w3[k].y - box.min.y) / sy;
-        const [u, vv] = isBack ? back(1 - nx, ny) : front(nx, ny);   // seen from behind, left/right swap
+        const [u, vv] = isBack && !back ? [(fw + gutter + 32) / AW, 0.5]          // plain fabric colour
+          : isBottom ? (isBack ? backWarp(w3[k].x, ny, leg, true) : frontWarp(w3[k].x, ny, leg, false))
+            : isBack ? back(1 - nx, ny) : front(nx, ny);                       // seen from behind, left/right swap
         uv[(t + k) * 2] = u; uv[(t + k) * 2 + 1] = vv;
       }
     }
+    // Keep the garment's own millimetre UVs for the fabric weave before the photo coordinates replace them.
+    if (fabric && geo.attributes.uv) geo.setAttribute('uv1', geo.attributes.uv.clone());
     geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     mesh.geometry.dispose();
     mesh.geometry = geo;
-    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92, metalness: 0, side: THREE.DoubleSide });
+    const mat = new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.92, metalness: 0, side: THREE.DoubleSide });
+    if (fabric) applyFabric(mat, fabric, { channel: 1 });
     if (Array.isArray(mesh.material)) mesh.material.forEach((m) => m.dispose()); else mesh.material?.dispose();
     mesh.material = mat;
     materials.push(mat);
