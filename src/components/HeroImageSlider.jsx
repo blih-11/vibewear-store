@@ -10,6 +10,21 @@ export default function HeroImageSlider() {
   const [current, setCurrent] = useState(0);
   const timerRef = useRef(null);
   const touchX = useRef(null);
+  const sectionRef = useRef(null);
+
+  // The pinned hero stays behind the page. Hide it once the page has fully covered it, so it can't
+  // show through if the phone is slow to paint the content on top (seen on iPhone Safari).
+  useEffect(() => {
+    if (!HERO_SETTINGS.pinned) return;
+    const update = () => {
+      const el = sectionRef.current;
+      if (el) el.style.visibility = window.scrollY >= el.offsetHeight ? 'hidden' : '';
+    };
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    return () => { window.removeEventListener('scroll', update); window.removeEventListener('resize', update); };
+  }, []);
 
   const startAutoplay = useCallback(() => {
     clearInterval(timerRef.current);
@@ -35,7 +50,7 @@ export default function HeroImageSlider() {
   };
 
   return (
-    <section className={`hs${HERO_SETTINGS.pinned ? ' hs--pinned' : ''}`} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+    <section ref={sectionRef} className={`hs${HERO_SETTINGS.pinned ? ' hs--pinned' : ''}`} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       {slides.map((s, i) => (
         <picture key={i} className={`hs__slide${i === current ? ' is-on' : ''}`} aria-hidden={i !== current}>
           <source media="(min-width: 768px)" srcSet={s.image} />
