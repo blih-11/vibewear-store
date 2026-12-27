@@ -12,7 +12,7 @@ const Studio = lazy(() => import('../pages/FitStudio').then((m) => ({ default: m
 const KICKER = 'NEW · 3D FIT STUDIO';
 const TITLE = 'BUILD YOUR FIT';
 const COPY = 'Mix any top with any bottom on a 3D model, try different skin tones, then add the whole fit to your bag.';
-const POSTER = '/images/build-your-fit.webp';
+const POSTER = '/images/build-your-fit.png';
 
 const SMALL = '(max-width: 900px)';
 function useSmallScreen() {

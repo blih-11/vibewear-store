@@ -1,10 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
-import { createOrder, verifyPayment, fetchShipping } from '../lib/api';
+import { createOrder, fetchShipping } from '../lib/api';
 import { useCurrency } from '../context/CurrencyContext';
 import { useAuth } from '../context/AuthContext';
 import { getGuestId } from '../lib/guestId';
+import { addPending, setPaying } from '../lib/pendingPayment';
 
 // Instagram ordering is hidden for now. Set to true to bring the Instagram button back.
 const SHOW_INSTAGRAM = false;
@@ -240,6 +241,8 @@ export default function Checkout() {
       const res = await createOrder(buildOrderPayload(channel));
       if (!res.success) throw new Error(res.message || 'Could not create order');
       setOrder(res.order);
+      // the pop-up appears when the admin confirms this order
+      addPending({ orderId: res.order._id, orderNumber: res.order.orderNumber, manual: true });
       setOrderChannel(channel);
     } catch (err) {
       setOrderError(err.message || 'Something went wrong creating your order. Please try again.');
@@ -261,12 +264,18 @@ export default function Checkout() {
   // `method` is one of 'card' | 'mobile_money' — it doubles as both the
   // order's `channel` field and the Paystack `channels` restriction, so the
   // popup only ever shows the option the shopper actually picked.
+  // One payment at a time. A ref locks instantly; state alone is too slow to stop a double click,
+  // which made two orders and left the page waiting on the one that was never paid.
+  const payLock = useRef(false);
+
   const handlePaystack = async (method) => {
+    if (payLock.current) return;
     if (!validate()) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     if (!window.PaystackPop) {
       setCardError('Payment is still loading — please wait a moment and try again.');
       return;
     }
+    payLock.current = true;
     setCardError('');
     setLoadingChannel(method);
 
@@ -274,6 +283,7 @@ export default function Checkout() {
       const res = await createOrder(buildOrderPayload(method));
       if (!res.success) throw new Error(res.message || 'Could not create order');
       const newOrder = res.order;
+      const pending = { orderId: newOrder._id, orderNumber: newOrder.orderNumber, keys: cartItems.map(i => i.key) };
 
       // Prices are stored and shown in GHS, so the server-priced total IS the charge.
       // (Never use the browser's own cart total here — newOrder.total is server-computed.)
@@ -285,35 +295,33 @@ export default function Checkout() {
         channels: [method],
         ref: newOrder.orderNumber,
         metadata: { order_id: newOrder._id, order_number: newOrder.orderNumber },
-        callback: (response) => {
-          (async () => {
-            try {
-              const verifyRes = await verifyPayment({ reference: response.reference, orderId: newOrder._id });
-              if (!verifyRes.success) throw new Error(verifyRes.message || 'Payment could not be verified.');
-              clearCart();
-              navigate('/order-success', {
-                state: {
-                  orderNumber: newOrder.orderNumber, channel: method, amount: formatPrice(newOrder.total),
-                  customer: { ...form }, items: cartItems,
-                },
-              });
-            } catch (err) {
-              setCardError(
-                `Payment went through but couldn't be confirmed automatically (Order ${newOrder.orderNumber}). ` +
-                `Please contact us with your Order ID so we can confirm it manually.`
-              );
-            } finally {
-              setLoadingChannel(null);
-            }
-          })();
+        callback: () => {
+          // Paid. The pop-up component checks with our server until the order is confirmed,
+          // so a slow or dropped connection no longer shows the shopper an error.
+          payLock.current = false;
+          setPaying(false);
+          addPending(pending);
+          clearCart(); // already paid: don't let the same cart be paid twice
+          setLoadingChannel(null);
+          navigate('/order-success', {
+            state: {
+              orderNumber: newOrder.orderNumber, channel: method, amount: formatPrice(newOrder.total),
+              customer: { ...form }, items: cartItems, confirming: true,
+            },
+          });
         },
         onClose: () => {
+          payLock.current = false;
+          setPaying(false);
+          addPending(pending); // they may have approved on their phone and then closed the window
           setLoadingChannel(null);
-          setCardError('Payment cancelled — you can try again, or use WhatsApp instead.');
+          setCardError('Payment window closed. If you already approved the payment, don\'t pay again: an "Order confirmed" message will appear here once it goes through.');
         },
       });
+      setPaying(true);
       handler.openIframe();
     } catch (err) {
+      payLock.current = false;
       setCardError(err.message || 'Something went wrong starting payment. Please try again.');
       setLoadingChannel(null);
     }
@@ -559,7 +567,7 @@ export default function Checkout() {
               </div>
             )}
             <div className="mb-2 space-y-2">
-              <OptionRow onClick={handleCard} disabled={!!loadingChannel && loadingChannel !== 'card'}>
+              <OptionRow onClick={handleCard} disabled={!!loadingChannel}>
                 <span className="flex items-center gap-2 text-black text-sm font-medium">
                   {loadingChannel === 'card' ? (
                     <svg className="w-4 h-4 animate-spin text-gray-400" fill="none" viewBox="0 0 24 24">
@@ -576,7 +584,7 @@ export default function Checkout() {
                 </span>
                 <span className="text-gray-400 text-[11px] font-semibold uppercase tracking-wide">Paystack</span>
               </OptionRow>
-              <OptionRow onClick={handleMobileMoney} disabled={!!loadingChannel && loadingChannel !== 'mobile_money'}>
+              <OptionRow onClick={handleMobileMoney} disabled={!!loadingChannel}>
                 <span className="flex items-center gap-2 text-black text-sm font-medium">
                   {loadingChannel === 'mobile_money' ? (
                     <svg className="w-4 h-4 animate-spin text-gray-400" fill="none" viewBox="0 0 24 24">

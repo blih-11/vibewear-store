@@ -7,7 +7,7 @@ const KICKER = 'NEW · 3D FIT STUDIO';
 const TITLE = 'BUILD YOUR FIT';
 const COPY = 'Mix any top with any bottom on a 3D model, try different skin tones, then add the whole fit to your bag in one tap.';
 const CTA = 'START BUILDING';
-const IMAGE = '/images/build-your-fit.webp';
+const IMAGE = '/images/build-your-fit.png';
 
 export default function BuildYourFitBanner({ kicker = KICKER, title = TITLE, copy = COPY, cta = CTA, image = IMAGE, to = '/studio' }) {
   return (

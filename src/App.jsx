@@ -7,6 +7,7 @@ import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import SearchModal from './components/SearchModal';
 import PageLoader from './components/PageLoader';
+import OrderConfirmedToast from './components/OrderConfirmedToast';
 
 import AuthGate from './pages/AuthGate';
 import Home from './pages/Home';
@@ -76,6 +77,7 @@ function AppContent() {
       </main>
       <Footer />
       <SearchModal />
+      <OrderConfirmedToast />
     </div>
   );
 }

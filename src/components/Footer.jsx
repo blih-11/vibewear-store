@@ -10,7 +10,7 @@ export default function Footer() {
         gap: '1rem',
       }}>
         <p style={{ color: '#aaa', fontSize: '0.7rem', fontFamily: 'var(--font-mono)', letterSpacing: '0.06em' }}>
-          © 2026 VIBE WEAR. All rights reserved.
+          © 2026 VIBE WEAR AND TRADING. All rights reserved.
         </p>
         <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', flexWrap: 'wrap' }}>
           {['Privacy Policy', 'Terms of Service', 'Cookies'].map(item => (

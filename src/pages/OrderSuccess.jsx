@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
+import { CONFIRMED_EVENT, listPending } from '../lib/pendingPayment';
 
 const CHANNEL_INFO = {
   whatsapp: {
@@ -18,6 +19,14 @@ export default function OrderSuccess() {
   const { state } = useLocation();
   const navigate = useNavigate();
   const [copied, setCopied] = useState(false);
+  // Paid online but not confirmed by the server yet?
+  const [waiting, setWaiting] = useState(() => !!state?.confirming && listPending().some(o => o.orderNumber === state.orderNumber));
+
+  useEffect(() => {
+    const done = (e) => { if (e.detail === state?.orderNumber) setWaiting(false); };
+    window.addEventListener(CONFIRMED_EVENT, done);
+    return () => window.removeEventListener(CONFIRMED_EVENT, done);
+  }, [state]);
 
   useEffect(() => {
     if (!state) navigate('/');
@@ -49,12 +58,14 @@ export default function OrderSuccess() {
             </svg>
           </div>
           <h1 className="text-brand-cream font-black text-3xl md:text-4xl mb-2">
-            {isManual ? 'Order Received!' : 'Order Confirmed!'}
+            {isManual ? 'Order Received!' : waiting ? 'Payment Received' : 'Order Confirmed!'}
           </h1>
           <p className="text-brand-muted text-sm">
             {isManual
               ? `Thank you, ${customer.firstName}! One more step — confirm via ${channelInfo?.name}.`
-              : `Thank you, ${customer.firstName}! Your payment was successful.`}
+              : waiting
+                ? `Confirming your order ${orderNumber}. Please don't pay again. If this doesn't change in a few minutes, contact us with that Order ID.`
+                : `Thank you, ${customer.firstName}! Your payment was successful.`}
           </p>
         </div>
 
