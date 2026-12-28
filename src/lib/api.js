@@ -117,7 +117,7 @@ export async function fetchAnalytics() {
 }
 
 export async function trackActivity(user) {
-  if (!user) return;
+  if (!user || navigator.webdriver) return; // automated browsers are not visitors
   await fetch(`${BASE}/analytics/track`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
