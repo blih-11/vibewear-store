@@ -1,3 +1,4 @@
+import { useShopCategories } from '../hooks/useShopCategories';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as THREE from 'three';
@@ -29,12 +30,24 @@ const matchTemplate = (p) => TEMPLATES.find((t) => hasAny(haystack(p), t.include
 //   enabled === false -> keep it out;  enabled === true -> force it in;  template -> which 3D garment shape to use.
 // A product whose garment type has no finished 3D model yet (template enabled:false) is left out, it is NOT
 // handed to some other template (a crewneck must never end up on the pants).
-const templateFor = (p) => {
+// The admin can pick several types (studio.template = 'hoodie,tee'). Some pairs describe ONE garment.
+const COMBOS = [{ all: ['jacket', 'tank'], make: 'vest' }];
+const combine = (ids) => COMBOS.reduce((list, c) => (c.all.every((id) => list.includes(id))
+  ? [c.make, ...list.filter((id) => !c.all.includes(id))] : list), ids);
+// Every type this product can be worn as. What the admin picked wins; automatic only when nothing is picked.
+const templatesFor = (p) => {
   const st = p.studio || {};
-  if (st.enabled === false) return undefined;
-  const t = (st.template && TEMPLATES.find((x) => x.id === st.template)) || matchTemplate(p);
-  return t && t.enabled !== false ? t : undefined;
+  if (st.enabled === false) return [];
+  const ids = combine(String(st.template || '').split(',').map((s) => s.trim()).filter(Boolean));
+  const picked = ids.map((id) => TEMPLATES.find((t) => t.id === id)).filter(Boolean);
+  const list = picked.length ? picked : [matchTemplate(p)].filter(Boolean);
+  return list.filter((t) => t.enabled !== false);
 };
+// Fabric surface for a product: the template's rules first (e.g. "denim" / "jean" in the name or tags), else its
+// default. Names are the ones in lib/fit/fabric.js.
+const fabricFor = (p, tpl) => (tpl.fabric?.rules || []).find((r) => hasAny(haystack(p), r.include))?.fabric
+  ?? tpl.fabric?.default ?? null;
+const STYLE_LABEL = { shirt: 'Short sleeve shirt', shirtlong: 'Long sleeve shirt', tee: 'Short sleeve', longsleeve: 'Long sleeve', tank: 'Sleeveless', hoodie: 'Hoodie', jacket: 'Jacket', vest: 'Vest', shorts: 'Shorts', pants: 'Pants' };
 
 // The studio wraps the product's own photos on the template: photo 1 = front, photo 2 = back.
 const photoUrl = (u) => optimizeImage(u, { width: 1100 });
@@ -139,7 +152,28 @@ export function FitStudioView({ embedded = false }) {
   }, []);
 
   const eligible = { top: [], bottom: [], outer: [] };
-  storeProducts.forEach((p) => { const t = templateFor(p); if (t) eligible[t.slot].push(p); });
+  storeProducts.forEach((p) => { const t = templatesFor(p)[0]; if (t) eligible[t.slot].push(p); });
+
+  // The sidebar follows the Shop menu: same categories, same names, same products (those with a 3D type).
+  const shopCategories = useShopCategories();
+  const slotOf = (p) => templatesFor(p)[0]?.slot;
+  const tryable = storeProducts.filter((p) => slotOf(p));
+  const inCategory = (p, id) => (id === 'new-arrivals' ? !!p.isNew : !!p.category?.includes(id));
+  const listed = shopCategories.map((c) => ({ key: c.id, label: c.label, items: tryable.filter((p) => inCategory(p, c.id)) }));
+  // anything the Shop menu doesn't list stays reachable
+  const rest = shopCategories.length ? tryable.filter((p) => !shopCategories.some((c) => c.id !== 'new-arrivals' && inCategory(p, c.id))) : [];
+  const sections = [...listed, { key: 'other', label: 'Other', items: rest }].filter((c) => c.items.length > 0);
+  const [catKey, setCatKey] = useState(null);
+  const section = sections.find((c) => c.key === catKey) || sections.find((c) => c.key === 'tees') || sections[0];
+  const isWorn = (p) => String(pickedId[slotOf(p)]) === String(p._id);
+  const wornSlots = [...new Set((section?.items || []).filter(isWorn).map(slotOf))];
+
+  // A product with several types: the shopper's choice, otherwise the first one.
+  const [styleId, setStyleId] = useState({});
+  const templateOf = (p, slot) => {
+    const list = templatesFor(p);
+    return list.find((t) => t.id === styleId[slot]) || list[0];
+  };
 
   const productIn = (slot) => storeProducts.find((p) => String(p._id) === String(pickedId[slot])) || null;
 
@@ -267,12 +301,13 @@ export function FitStudioView({ embedded = false }) {
     SLOTS.forEach((slot) => {
       const p = productIn(slot);
       if (!p) { if (manager.getSelected(slot)) manager.clearSlot(slot); return; }
-      if (manager.getSelected(slot)?.product.id === String(p._id)) return;
-      const tpl = templateFor(p);
+      const tpl = templateOf(p, slot);
+      const worn = manager.getSelected(slot)?.product;
+      if (worn?.id === String(p._id) && worn?.templateId === tpl?.id) return;
       if (!tpl) return;
       setLoadingCount((n) => n + 1);
       manager
-        .equipSlot(slot, { id: String(p._id), modelUrl: tpl.modelUrl, skipMaterials: tpl.skipMaterials, warp: tpl.warp, photos: photosOf(p) }, null)
+        .equipSlot(slot, { id: String(p._id), templateId: tpl.id, modelUrl: tpl.modelUrl, skipMaterials: tpl.skipMaterials, warp: tpl.warp, fabric: fabricFor(p, tpl), photos: photosOf(p) }, null)
         .catch((err) => {
           console.error(`Fit studio: could not dress "${p.name}"`, err);
           setStageError(`Could not load the ${tpl.id} model. Check that ${tpl.modelUrl} exists in /public/models/.`);
@@ -280,7 +315,7 @@ export function FitStudioView({ embedded = false }) {
         .finally(() => setLoadingCount((n) => Math.max(0, n - 1)));
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [avatarReady, storeProducts, pickedId.top, pickedId.bottom]);
+  }, [avatarReady, storeProducts, pickedId.top, pickedId.bottom, pickedId.outer, styleId]);
 
   // Skin tone
   useEffect(() => {
@@ -298,6 +333,7 @@ export function FitStudioView({ embedded = false }) {
   };
 
   const pickGarment = (slot, p) => {
+    setStyleId((x) => ({ ...x, [slot]: null }));
     setPickedId((x) => ({ ...x, [slot]: p ? String(p._id) : null }));
     setColors((x) => ({ ...x, [slot]: p?.colors?.[0] || null }));
     setSizes((s) => ({ ...s, [slot]: null }));
@@ -379,9 +415,7 @@ export function FitStudioView({ embedded = false }) {
               <button type="button" className="fs__close" onClick={() => setDrawerOpen(false)} aria-label="Close">×</button>
             </div>
             <div className="fs__tabs" role="tablist">
-              <button type="button" role="tab" aria-selected={tab === 'top'} className={tab === 'top' ? 'on' : ''} onClick={() => setTab('top')}>Top</button>
-              <button type="button" role="tab" aria-selected={tab === 'bottom'} className={tab === 'bottom' ? 'on' : ''} onClick={() => setTab('bottom')}>Bottom</button>
-              {eligible.outer.length > 0 && <button type="button" role="tab" aria-selected={tab === 'outer'} className={tab === 'outer' ? 'on' : ''} onClick={() => setTab('outer')}>Jacket</button>}
+              <button type="button" role="tab" aria-selected={tab !== 'fit'} className={tab !== 'fit' ? 'on' : ''} onClick={() => setTab('top')}>Clothes</button>
               <button type="button" role="tab" aria-selected={tab === 'fit'} className={tab === 'fit' ? 'on' : ''} onClick={() => setTab('fit')}>
                 Size &amp; skin{missingSize && <i className="fs__dot" />}
               </button>
@@ -392,27 +426,40 @@ export function FitStudioView({ embedded = false }) {
             {/* Left: pick garments (any product that fits a template) */}
             <aside className="fs__panel fs__panel--left">
               {embedded ? <h3 className="fs__title">Build Your Fit</h3> : <h1 className="fs__title">Build Your Fit</h1>}
-              {SLOTS.filter((slot) => slot !== 'outer' || eligible.outer.length > 0).map((slot) => (
-                <div key={slot} className={`fs__group fs__pane ${tab === slot ? '' : 'off'}`}>
-                  <h2>{SLOT_LABEL[slot]}</h2>
-                  <div className="fs__list">
-                    <button type="button" className={`fs__item fs__item--none ${!pickedId[slot] ? 'on' : ''}`} onClick={() => pickGarment(slot, null)}>
-                      No {SLOT_LABEL[slot].toLowerCase().replace(/s$/, '')}
-                    </button>
-                    {eligible[slot].map((p) => {
-                      const on = String(pickedId[slot]) === String(p._id);
-                      return (
-                        <button key={p._id} type="button" className={`fs__item fs__item--prod ${on ? 'on' : ''}`} onClick={() => pickGarment(slot, p)}>
-                          <img src={optimizeImage(p.image, { width: 120 })} alt="" loading="lazy" />
+              <div className={`fs__browse fs__pane ${tab !== 'fit' ? '' : 'off'}`}>
+                <nav className="fs__cats" aria-label="Clothing sections">
+                  {sections.map((c) => {
+                    const wearing = c.items.some(isWorn);
+                    return (
+                      <button key={c.key} type="button" className={section?.key === c.key ? 'on' : ''} aria-pressed={section?.key === c.key} onClick={() => setCatKey(c.key)}>
+                        {c.label}<small>{c.items.length}</small>{wearing && <i aria-label="wearing" />}
+                      </button>
+                    );
+                  })}
+                </nav>
+                {section && (
+                  <>
+                    <div className="fs__cathead">
+                      <h2>{section.label}</h2>
+                      {wornSlots.map((slot) => (
+                        <button key={slot} type="button" className="fs__remove" onClick={() => pickGarment(slot, null)}>
+                          Remove {SLOT_ONE[slot].toLowerCase()}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="fs__grid">
+                      {section.items.map((p) => (
+                        <button key={p._id} type="button" className={`fs__card ${isWorn(p) ? 'on' : ''}`} onClick={() => pickGarment(slotOf(p), p)}>
+                          <img src={optimizeImage(p.image, { width: 320 })} alt="" loading="lazy" />
                           <span className="fs__item-name">{p.name}</span>
                           <span className={`fs__item-price ${p.inStock === false ? 'fs__sold' : ''}`}>{p.inStock === false ? 'Sold out' : formatPrice(p.price)}</span>
                         </button>
-                      );
-                    })}
-                    {loaded && eligible[slot].length === 0 && <p className="fs__empty">No {SLOT_LABEL[slot].toLowerCase()} available to try on yet.</p>}
-                  </div>
-                </div>
-              ))}
+                      ))}
+                    </div>
+                  </>
+                )}
+                {loaded && sections.length === 0 && <p className="fs__empty">Nothing is available to try on yet.</p>}
+              </div>
               <p className="fs__note">Drag to rotate · scroll or pinch to zoom. The preview wraps each product’s photos onto the model.</p>
             </aside>
 
@@ -438,7 +485,19 @@ export function FitStudioView({ embedded = false }) {
                   <div key={l.slot} className="fs__group">
                     <h2>{SLOT_ONE[l.slot]}: {l.product.name}</h2>
 
-                    {l.product.colors?.length > 1 && (
+                    {templatesFor(l.product).length > 1 && (
+                <>
+                  <div className="fs__label">Style</div>
+                  <div className="fs__sizes">
+                    {templatesFor(l.product).map((t) => (
+                      <button key={t.id} type="button" className={templateOf(l.product, l.slot).id === t.id ? 'on' : ''}
+                        onClick={() => setStyleId((x) => ({ ...x, [l.slot]: t.id }))}>{STYLE_LABEL[t.id] || t.id}</button>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              {l.product.colors?.length > 1 && (
                       <>
                         <div className="fs__label">Color{colors[l.slot] ? `: ${colors[l.slot]}` : ''}</div>
                         <div className="fs__sizes">
@@ -582,6 +641,8 @@ export function FitStudioView({ embedded = false }) {
         .fs__item { display: flex; justify-content: space-between; gap: 10px; width: 100%; text-align: left; padding: 11px 12px; margin-bottom: 8px; border: 1px solid #ddd; background: #fff; cursor: pointer; }
         .fs__item:hover { border-color: #000; }
         .fs__item.on { border-color: #000; box-shadow: inset 0 0 0 1px #000; }
+        .fs__item--none, .fs__item--none:hover { color: #d70015; border-color: #d70015; font-weight: 600; }
+        .fs__item--none.on { border-color: #d70015; box-shadow: inset 0 0 0 1px #d70015; background: #fff1f2; }
         .fs__item--prod { align-items: center; padding: 6px 10px 6px 6px; margin-bottom: 6px; }
         .fs__item--prod img { width: 40px; height: 48px; object-fit: contain; background: #f3f3f3; flex: none; }
         .fs__item-name { flex: 1; min-width: 0; font-size: .76rem; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
@@ -622,6 +683,24 @@ export function FitStudioView({ embedded = false }) {
           .fs__item-price { font-size: .7rem; }
         }
 
+        /* ── Clothing sections ── */
+        .fs__browse { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+        .fs__cats { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; flex: none; }
+        .fs__cats button { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid #ddd; border-radius: 999px; background: #fff; color: #222; font-size: .72rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+        .fs__cats button small { font-size: .62rem; color: #999; }
+        .fs__cats button.on { background: #000; border-color: #000; color: #fff; }
+        .fs__cats button.on small { color: #bbb; }
+        .fs__cats button i { width: 7px; height: 7px; border-radius: 50%; background: #16a34a; }
+        .fs__cathead { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 30px; margin-bottom: 8px; flex: none; }
+        .fs__cathead h2 { margin: 0; font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; color: #888; font-weight: 600; }
+        .fs__remove { background: #d70015; color: #fff; border: none; border-radius: 999px; padding: 7px 14px; font-size: .68rem; font-weight: 700; cursor: pointer; }
+        .fs__grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: max-content; gap: 8px; padding-right: 4px; margin-bottom: 8px; }
+        .fs__card { display: flex; flex-direction: column; gap: 4px; padding: 6px 6px 8px; border: 1px solid #e4e4e4; border-radius: 8px; background: #fff; text-align: left; cursor: pointer; }
+        .fs__card:hover { border-color: #000; }
+        .fs__card.on { border-color: #000; box-shadow: inset 0 0 0 1px #000; }
+        .fs__card img { width: 100%; aspect-ratio: 1; object-fit: contain; background: #f3f3f3; border-radius: 4px; }
+        .fs__card .fs__item-name { flex: none; min-height: 2.5em; }
+
         /* ── Phones & tablets: full-height stage + dock; the controls are a sidebar ── */
         @media (max-width: 900px) {
           .fs { min-height: 0; }
@@ -659,6 +738,11 @@ export function FitStudioView({ embedded = false }) {
           .fs__panel--left .fs__title, .fs__panel--left .fs__note, .fs__buy--desk { display: none; }
           .fs__panel--left .fs__group { display: block; margin-bottom: 10px; }
           .fs__panel--left .fs__list, .fs__scroll { overflow: visible; }
+          .fs__browse { display: block; }
+          .fs__cats { flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; scrollbar-width: none; margin: 0 -18px 12px; padding: 0 18px 2px; }
+          .fs__cats::-webkit-scrollbar { display: none; }
+          .fs__cats button { flex: none; scroll-snap-align: start; padding: 10px 15px; }
+          .fs__grid { overflow: visible; }
           .fs__pane.off { display: none; }
           .fs__toast { bottom: calc(78px + env(safe-area-inset-bottom)); }
         }

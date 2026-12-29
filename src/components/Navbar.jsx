@@ -354,7 +354,7 @@ export default function Navbar() {  const [scrolled, setScrolled] = useState(fal
           <button
             onClick={() => setMobileShopOpen(true)}
             style={{
-              width: '100%', display: 'block', textAlign: 'left',
+              width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', textAlign: 'left',
               padding: '1rem 0', borderBottom: '1px solid #e0e0e0',
               background: 'none', border: 'none', borderBottomStyle: 'solid', borderBottomWidth: '1px', borderBottomColor: '#e0e0e0',
               cursor: 'pointer',
@@ -362,6 +362,9 @@ export default function Navbar() {  const [scrolled, setScrolled] = useState(fal
             }}
           >
             Shop
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m9 6 6 6-6 6" />
+            </svg>
           </button>
 
           <Link

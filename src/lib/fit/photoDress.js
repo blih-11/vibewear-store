@@ -104,13 +104,13 @@ function analyse(img) {
 
 // Cut every triangle that crosses the front/back divide, so the two photos meet in a clean line instead of a
 // zigzag of whole triangles. All attributes (position, normal, UVs) are interpolated at the cut.
-function splitAtZ(geo, matrixWorld, zMid) {
+function splitAtZ(geo, matrixWorld, zMid, axis = 'z') {
   const names = Object.keys(geo.attributes);
   const out = Object.fromEntries(names.map((n) => [n, []]));
   const pos = geo.attributes.position;
   const p = new THREE.Vector3();
   const read = (i) => ({
-    d: p.fromBufferAttribute(pos, i).applyMatrix4(matrixWorld).z - zMid,
+    d: p.fromBufferAttribute(pos, i).applyMatrix4(matrixWorld)[axis] - zMid,
     at: Object.fromEntries(names.map((n) => {
       const a = geo.attributes[n];
       return [n, Array.from({ length: a.itemSize }, (_, c) => a.getComponent(i, c))];
@@ -189,6 +189,45 @@ function templateRows(group, box, cx) {
       if (table[r + d]?.[side][0] < Infinity) return table[r + d][side];
     }
     return [box.min.x, box.max.x];
+  };
+}
+
+// Long sleeves: find each sleeve in the flat photo (shoulder to cuff) and lay it along the 3D arm, so the photo's
+// sleeve follows the arm whatever way it was lying. photoSleeve(S, side) -> (t, s) => [px, py] or null.
+// side: -1 = left of the picture, 1 = right. t: 0 shoulder .. 1 cuff. s: -1 underside .. 1 top of the arm.
+function photoSleeve(S, side) {
+  const { x0, x1, y0, y1 } = S.body;
+  const px = S.canvas.getContext('2d').getImageData(0, 0, S.w, S.h).data;
+  const solid = (x, y) => x >= 0 && y >= 0 && x < S.w && y < S.h && px[((y | 0) * S.w + (x | 0)) * 4 + 3] > 128;
+  const W = x1 - x0, H = y1 - y0, cx = (x0 + x1) / 2;
+  const shoulder = [cx + side * 0.24 * W, y0 + 0.17 * H];
+  let cuff = null, best = 0;                       // the cuff is the outer point farthest from the shoulder
+  for (let y = y0; y <= y1; y += 2) {
+    for (let x = x0; x <= x1; x += 2) {
+      if (side * (x - cx) < 0.36 * W || !solid(x, y)) continue;
+      const d = Math.hypot(x - shoulder[0], y - shoulder[1]);
+      if (d > best) { best = d; cuff = [x, y]; }
+    }
+  }
+  if (!cuff || best < 0.25 * H) return null;       // no long sleeve visible in this photo
+
+  // the sleeve's width across the line shoulder -> point, measured at fraction t
+  const across = (end, t) => {
+    const dx = end[0] - shoulder[0], dy = end[1] - shoulder[1], len = Math.hypot(dx, dy);
+    let n = [-dy / len, dx / len];
+    if (n[0] * side < 0) n = [-n[0], -n[1]];       // n points to the outside (top of the arm)
+    const c = [shoulder[0] + dx * t, shoulder[1] + dy * t];
+    const reach = (sign) => { let k = 0; while (k < W * 0.2 && solid(c[0] + sign * n[0] * (k + 1), c[1] + sign * n[1] * (k + 1))) k++; return k; };
+    return { c, n, out: reach(1), in: reach(-1) };
+  };
+  const tip = across(cuff, 0.9);                   // move the cuff point from the corner to the middle of the sleeve
+  const mid = (tip.out - tip.in) / 2;
+  const end = [cuff[0] + tip.n[0] * mid, cuff[1] + tip.n[1] * mid];
+  const m = across(end, 0.65);
+  const half = Math.max(4, Math.min((m.out + m.in) / 2, W * 0.12)) * 0.82;
+  return (t, k) => {
+    const { c, n } = across(end, 0.04 + t * 0.92);
+    return [c[0] + n[0] * k * half, c[1] + n[1] * k * half];
   };
 }
 
@@ -273,13 +312,43 @@ export async function dressFromPhotos(group, { frontUrl, backUrl }, { isStale, f
   const frontWarp = isBottom ? warp(F, 0) : null;
   const backWarp = isBottom && B ? warp(B, fw + gutter) : null;
 
+  // Long-sleeved template? (its sleeves reach far out) Then map the sleeves along the arms.
+  const longSleeves = !isBottom && box.max.x > 0.45;
+  const ARM = 0.235;                               // beyond this distance from the middle is sleeve
+  const arms = longSleeves ? [-1, 1].map((sg) => {
+    const from = [sg * 0.19, 1.49];
+    const to = [sg * (Math.min(Math.abs(box.min.x), box.max.x) - 0.02), 1.08];
+    const dx = to[0] - from[0], dy = to[1] - from[1], len = Math.hypot(dx, dy);
+    let n = [-dy / len, dx / len];
+    if (n[1] < 0) n = [-n[0], -n[1]];
+    return { from, dx, dy, len, n };
+  }) : null;
+  const sleeveMaps = (S) => (S && longSleeves ? [photoSleeve(S, -1), photoSleeve(S, 1)] : [null, null]);
+  const frontArms = sleeveMaps(F), backArms = sleeveMaps(B);
+  // u,v for a sleeve point, or null to fall back to the normal wrap
+  const sleeveUV = (w, sg, isBack) => {
+    const i = sg < 0 ? 0 : 1;
+    const S = isBack ? B : F, x0px = isBack ? fw + gutter : 0;
+    // seen from behind, the left arm is on the right of the back photo
+    const map = isBack ? backArms[1 - i] : frontArms[i];
+    if (!map) return null;
+    const a = arms[i], rx = w.x - a.from[0], ry = w.y - a.from[1];
+    const t = Math.min(1, Math.max(0, (rx * a.dx + ry * a.dy) / (a.len * a.len)));
+    const k = Math.min(1, Math.max(-1, (rx * a.n[0] + ry * a.n[1]) / 0.065));
+    const [px, py] = map(t, k);
+    return [(x0px + px * H / S.h) / AW, 1 - (py * H / S.h) / H];
+  };
+
   const v = new THREE.Vector3();
   const materials = [];
   group.traverse((mesh) => {
     if (!mesh.isMesh || !mesh.geometry?.attributes?.position) return;
     const flat = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
-    const geo = splitAtZ(flat, mesh.matrixWorld, zMid);
+    let geo = splitAtZ(flat, mesh.matrixWorld, zMid);
     flat.dispose();
+    if (longSleeves) {
+      for (const at of [-ARM, ARM]) { const cut = splitAtZ(geo, mesh.matrixWorld, at, 'x'); geo.dispose(); geo = cut; }
+    }
     const pos = geo.attributes.position;
     const uv = new Float32Array(pos.count * 2);
     for (let t = 0; t + 2 < pos.count; t += 3) {
@@ -287,13 +356,16 @@ export async function dressFromPhotos(group, { frontUrl, backUrl }, { isStale, f
       const isBack = (w3[0].z + w3[1].z + w3[2].z) / 3 < zMid;
       // which leg this triangle belongs to (decided once, so no triangle stretches across both)
       const leg = (w3[0].x + w3[1].x + w3[2].x) / 3 < cx ? 0 : 1;
+      const midX = (w3[0].x + w3[1].x + w3[2].x) / 3;
+      const armSide = longSleeves && Math.abs(midX) > ARM ? Math.sign(midX) : 0;
       for (let k = 0; k < 3; k++) {
         let nx = (w3[k].x - box.min.x) / sx;
         const ny = (w3[k].y - box.min.y) / sy;
         const [u, vv] = isBack && !back ? [(fw + gutter + 32) / AW, 0.5]          // plain fabric colour
           : isBottom ? (isBack ? backWarp(w3[k].x, ny, leg, true) : frontWarp(w3[k].x, ny, leg, false))
             : isBack ? back(1 - nx, ny) : front(nx, ny);                       // seen from behind, left/right swap
-        uv[(t + k) * 2] = u; uv[(t + k) * 2 + 1] = vv;
+        const arm = armSide && !(isBack && !back) ? sleeveUV(w3[k], armSide, isBack) : null;
+        uv[(t + k) * 2] = arm ? arm[0] : u; uv[(t + k) * 2 + 1] = arm ? arm[1] : vv;
       }
     }
     // Keep the garment's own millimetre UVs for the fabric weave before the photo coordinates replace them.
@@ -303,6 +375,12 @@ export async function dressFromPhotos(group, { frontUrl, backUrl }, { isStale, f
     mesh.geometry = geo;
     const mat = new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.92, metalness: 0, side: THREE.DoubleSide });
     if (fabric) applyFabric(mat, fabric, { channel: 1 });
+    if (/collar_edge/i.test(mesh.name)) {          // thin outline round a shirt collar: a shade off the fabric colour
+      const c = new THREE.Color(F.fill);
+      const hsl = c.getHSL({});
+      c.setHSL(hsl.h, hsl.s, hsl.l < 0.3 ? hsl.l + 0.16 : hsl.l - 0.16);
+      mat.map = null; mat.color.copy(c);
+    }
     if (Array.isArray(mesh.material)) mesh.material.forEach((m) => m.dispose()); else mesh.material?.dispose();
     mesh.material = mat;
     materials.push(mat);

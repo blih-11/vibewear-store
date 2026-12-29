@@ -3,7 +3,7 @@
   "templates": [
     {
       "id": "vest",
-      "slot": "top",
+      "slot": "outer",
       "include": [
         "vest",
         "gilet",
@@ -36,7 +36,7 @@
     },
     {
       "id": "jacket",
-      "slot": "top",
+      "slot": "outer",
       "modelUrl": "/models/outer-jacket.glb",
       "fabric": {
         "default": "twill",
@@ -71,6 +71,72 @@
         "jacket",
         "vest"
       ]
+    },
+    {
+      "id": "shirtlong",
+      "slot": "top",
+      "include": [
+        "flannel",
+        "long sleeve button",
+        "long-sleeve button"
+      ],
+      "exclude": [
+        "jacket",
+        "hoodie",
+        "vest"
+      ],
+      "modelUrl": "/models/top-shirt-long.glb",
+      "fabric": {
+        "default": "jersey",
+        "rules": [
+          {
+            "fabric": "denim",
+            "include": [
+              "denim"
+            ]
+          },
+          {
+            "fabric": "twill",
+            "include": [
+              "flannel"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "shirt",
+      "slot": "top",
+      "include": [
+        "button up",
+        "button-up",
+        "button down",
+        "button-down",
+        "dress shirt"
+      ],
+      "exclude": [
+        "jacket",
+        "hoodie",
+        "vest"
+      ],
+      "modelUrl": "/models/top-shirt.glb",
+      "fabric": {
+        "default": "jersey",
+        "rules": [
+          {
+            "fabric": "denim",
+            "include": [
+              "denim"
+            ]
+          },
+          {
+            "fabric": "twill",
+            "include": [
+              "flannel"
+            ]
+          }
+        ]
+      }
     },
     {
       "id": "longsleeve",

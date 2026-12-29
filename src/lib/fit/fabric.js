@@ -19,16 +19,17 @@
 //   tileMm       size of one weave tile in mm. Bigger = a coarser, more visible weave.
 //   normalScale  how strongly the weave catches the light (0 = none).
 //   roughness    0 = glossy, 1 = matte.
-//   sheen        soft fuzz at glancing angles (0 = off). Only on MeshPhysicalMaterial.
+//   sheen        soft fuzz at glancing angles (0 = off). Only on MeshPhysicalMaterial. Off for every fabric
+//                because it greyed dark clothes, and the colour has to match the product.
 
 import * as THREE from 'three';
 
 export const FABRICS = {
-  jersey: { pattern: 'knit',  tileMm: 36, normalScale: 0.55, roughness: 0.90, sheen: 0.60, sheenRoughness: 0.70, sheenColor: 0xd8d8d8 },
-  denim:  { pattern: 'twill', tileMm: 40, normalScale: 0.90, roughness: 0.82, sheen: 0.20, sheenRoughness: 0.80, sheenColor: 0xbfc8d8 },
-  twill:  { pattern: 'twill', tileMm: 40, normalScale: 0.70, roughness: 0.86, sheen: 0.25, sheenRoughness: 0.80, sheenColor: 0xd8d8d8 },
+  jersey: { pattern: 'knit',  tileMm: 36, normalScale: 0.55, roughness: 0.90, sheen: 0, sheenRoughness: 0.70, sheenColor: 0xd8d8d8 },
+  denim:  { pattern: 'twill', tileMm: 40, normalScale: 0.90, roughness: 0.82, sheen: 0, sheenRoughness: 0.80, sheenColor: 0xbfc8d8 },
+  twill:  { pattern: 'twill', tileMm: 40, normalScale: 0.70, roughness: 0.86, sheen: 0, sheenRoughness: 0.80, sheenColor: 0xd8d8d8 },
   // Corduroy: vertical ribs (wales), 6 mm apart, a little chunkier than real so they show at full-fit view.
-  corduroy: { pattern: 'cord', tileMm: 48, normalScale: 1.30, roughness: 0.92, sheen: 0.45, sheenRoughness: 0.60, sheenColor: 0xd8d8d8 },
+  corduroy: { pattern: 'cord', tileMm: 48, normalScale: 1.30, roughness: 0.92, sheen: 0, sheenRoughness: 0.60, sheenColor: 0xd8d8d8 },
 };
 
 const SIZE = 128;      // weave tile resolution in pixels (power of two)

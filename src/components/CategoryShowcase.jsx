@@ -10,7 +10,7 @@ export default function CategoryShowcase({
     { id: 'tees',        label: 'Graphic Tees', image: '/images/products/img_72.png' },
     { id: 'bottoms',     label: 'Bottoms',      image: '/images/products/img_70.png' },
     { id: 'shoes',       label: 'SHOES',        image: '/images/products/img_73.png' },
-    { id: 'accessories', label: 'Accessories',  image: '/images/products/img_68.jpg' },
+    { id: 'accessories', label: 'Accessories',  image: '/images/products/img_68.png' },
   ],
 }) {
   return (
@@ -37,7 +37,7 @@ export default function CategoryShowcase({
         .cs__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
         .cs__tile { position: relative; display: flex; flex-direction: column; aspect-ratio: 2 / 3; background: #f2f2f2; overflow: hidden; text-decoration: none; color: #111; }
         /* 'darken' lets a photo's light background disappear into the tile, so no box shows round the product. */
-        .cs__imgwrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 9% 12% 0; }
+        .cs__imgwrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: % 12% 0; }
         .cs__imgwrap img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; mix-blend-mode: darken; }
         .cs__label { padding: 0 12px 12px; font-size: 12px; line-height: 1.2; letter-spacing: 0.05em; text-transform: uppercase; }
         .cs__tile:hover .cs__label, .cs__tile:focus-visible .cs__label { text-decoration: underline; text-underline-offset: 4px; }

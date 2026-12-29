@@ -203,3 +203,9 @@ export async function fetchLooks() {
   const res = await fetch(`${BASE}/looks`, { cache: 'no-store' });
   return res.json();
 }
+
+// Order of the "All products" page, set by the Shuffle button in admin
+export async function fetchShopOrder() {
+  const res = await fetch(`${BASE}/shop-order`);
+  return res.json();
+}

@@ -6,7 +6,8 @@ import { ProductGrid, ProductTile, ProductTileSkeleton } from '../components/Pro
 import { useCurrency } from '../context/CurrencyContext';
 import { optimizeImage } from '../lib/optimizeImage';
 import { productPath } from '../lib/productUrl';
-import { fetchProducts } from '../lib/api';
+import { fetchProducts, fetchShopOrder } from '../lib/api';
+import { applyShopOrder } from '../lib/shopOrder';
 import { allProductsEntry } from '../data/categories';
 import { useShopCategories } from '../hooks/useShopCategories';
 
@@ -34,7 +35,19 @@ export default function Products() {
   const sortRef = useRef(null);
   const [localSearch, setLocalSearch] = useState('');
   const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [productsLoading, setLoading] = useState(true);
+  const [shopOrder, setShopOrder] = useState(undefined); // undefined until the server answers
+  // Wait for both, so products don't jump around after they appear
+  const loading = productsLoading || shopOrder === undefined;
+
+  useEffect(() => {
+    // If the order can't be fetched, show the normal newest-first list
+    const giveUp = setTimeout(() => setShopOrder(o => (o === undefined ? null : o)), 6000);
+    fetchShopOrder()
+      .then(d => setShopOrder(d?.success ? d : null))
+      .catch(() => setShopOrder(null));
+    return () => clearTimeout(giveUp);
+  }, []);
 
   useEffect(() => {
     if (!sortOpen) return;
@@ -70,7 +83,8 @@ export default function Products() {
     if (activeFilter === 'sale' || activeFilter === 'sales') list = list.filter(p => p.isSale);
     else if (activeFilter === 'new-arrivals') list = list.filter(p => p.isNew);
     else if (activeFilter !== 'all') list = list.filter(p => p.category?.includes(activeFilter));
-    if (sort === 'price-asc') list.sort((a, b) => a.price - b.price);
+    if (sort === 'default' && activeFilter === 'all') list = applyShopOrder(list, shopOrder);
+    else if (sort === 'price-asc') list.sort((a, b) => a.price - b.price);
     else if (sort === 'price-desc') list.sort((a, b) => b.price - a.price);
     else if (sort === 'best') list.sort((a, b) => (b.rating || 0) - (a.rating || 0));
     else if (sort === 'alpha-asc') list.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
@@ -78,7 +92,7 @@ export default function Products() {
     else if (sort === 'date-old') list.sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
     else if (sort === 'date-new') list.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
     return list;
-  }, [activeFilter, sort, localSearch, products]);
+  }, [activeFilter, sort, localSearch, products, shopOrder]);
 
   return (
     <div style={{ background: '#fff', minHeight: '100vh', paddingTop: '64px', paddingBottom: '80px' }}>

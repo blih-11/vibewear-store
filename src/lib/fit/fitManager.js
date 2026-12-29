@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { DecalGeometry } from 'three/examples/jsm/geometries/DecalGeometry.js';
 import { getLoader, loadTexture, loadImageTexture } from './loaderFactory.js';
 import { dressFromPhotos } from './photoDress.js';
+import { createFabric } from './fabric.js';
 
 const AVATAR_URL = '/models/avatar-base-web.glb'; // the 1.2 MB web version. Pass avatarUrl to override.
 
@@ -87,10 +88,10 @@ export class FitManager {
     this.widen = widen;
     this.root = null;               // avatar scene root
     this.bones = new Map();         // bone name -> THREE.Bone (used by 'rebind' mode)
-    this.slots = { top: null, bottom: null }; // { group, product, variant, texture }
-    this._tokens = { top: 0, bottom: 0 };     // newest garment request wins when clicks overlap
-    this._vtokens = { top: 0, bottom: 0 };    // same, for colour/texture changes (a swatch click never cancels a garment load)
-    this._ptokens = { top: 0, bottom: 0 };    // same, for the chest print
+    this.slots = { top: null, bottom: null, outer: null }; // { group, product, variant, texture }
+    this._tokens = { top: 0, bottom: 0, outer: 0 };     // newest garment request wins when clicks overlap
+    this._vtokens = { top: 0, bottom: 0, outer: 0 };    // same, for colour/texture changes (a swatch click never cancels a garment load)
+    this._ptokens = { top: 0, bottom: 0, outer: 0 };    // same, for the chest print
     this._initPromise = null;
     this._disposed = false;
     this._skinTone = null;          // '#rrggbb' target skin colour, or null = the avatar's own
@@ -166,7 +167,7 @@ export class FitManager {
     // Done BEFORE the garment goes into the scene, so the shopper never sees the bare template flash up.
     if (product.photos?.frontUrl && this.mode !== 'rebind') {
       try {
-        await dressFromPhotos(group, product.photos, { isStale: () => this._disposed || token !== this._tokens[slot], warp: product.warp });
+        await dressFromPhotos(group, product.photos, { isStale: () => this._disposed || token !== this._tokens[slot], warp: product.warp, fabric: createFabric(product.fabric) });
       } catch (e) {
         console.warn('FitManager: could not dress the garment from its photos; showing the plain template.', e);
       }
