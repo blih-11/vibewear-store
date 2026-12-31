@@ -50,7 +50,7 @@ export function ProductGrid({ children, layout = 'slider', mobileColumns = 2, de
         .pt__img { aspect-ratio: 1 / 1; background: #f7f7f7; display: flex; align-items: center; justify-content: center; overflow: hidden; }
         .pt__img img { width: 100%; height: 100%; object-fit: contain; padding: 6%; box-sizing: border-box; display: block; }
         .pt__info { padding: 13px 16px 0; font-family: 'Inter', 'Helvetica Neue', Helvetica, Arial, sans-serif; }
-        .pt__name { margin: 0; font-size: 11px; line-height: 15px; font-weight: 400; color: #111; letter-spacing: 0; text-transform: none; text-align: left; }
+        .pt__name { margin: 0; overflow-wrap: anywhere; font-size: 11px; line-height: 15px; font-weight: 400; color: #111; letter-spacing: 0; text-transform: none; text-align: left; }
         .pt__price { margin: 8px 0 0; font-size: 11px; line-height: 15px; font-weight: 400; color: #111; text-align: left; letter-spacing: 0; }
         .pt__price s { color: #999; margin-left: 8px; }
         .pt__price small { color: #999; font-size: inherit; }
@@ -81,9 +81,9 @@ export function ProductGrid({ children, layout = 'slider', mobileColumns = 2, de
           .pt__img img { padding: 12%; }
           .pt__dots { bottom: 16px; gap: 7px; }
           .pt__img--gallery img { padding-bottom: 14%; }
-          .pt__info { padding: 28px 0 0; display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
-          .pt__name { flex: 1; min-width: 0; font-size: 15px; line-height: 20px; }
-          .pt__price { margin: 0; font-size: 15px; line-height: 20px; white-space: nowrap; text-align: right; }
+          .pt__info { padding: 28px 0 0; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 16px; }
+          .pt__name { flex: 1 1 130px; min-width: 0; font-size: 15px; line-height: 20px; }
+          .pt__price { margin: 0 0 0 auto; font-size: 15px; line-height: 20px; white-space: nowrap; text-align: right; }
 
           /* Slider progress line: a thin grey line with a black piece showing where you are */
           .pg-track { display: block; position: relative; width: 64px; height: 2px; background: #dcdcdc; margin: 26px auto 0; }

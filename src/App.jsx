@@ -3,6 +3,7 @@ import { useEffect, useState, lazy, Suspense } from 'react';
 import { CartProvider } from './context/CartContext';
 import { CurrencyProvider } from './context/CurrencyContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { CountryProvider } from './context/CountryContext';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import SearchModal from './components/SearchModal';
@@ -87,9 +88,11 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <CurrencyProvider>
-          <CartProvider>
-            <AppContent />
-          </CartProvider>
+          <CountryProvider>
+            <CartProvider>
+              <AppContent />
+            </CartProvider>
+          </CountryProvider>
         </CurrencyProvider>
       </AuthProvider>
     </BrowserRouter>

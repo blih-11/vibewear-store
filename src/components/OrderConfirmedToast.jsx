@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { verifyPayment } from '../lib/api';
 import { useCart } from '../context/CartContext';
 import { useCurrency } from '../context/CurrencyContext';
-import { ADDED_EVENT, CONFIRMED_EVENT, isPaying, listPending, removePending } from '../lib/pendingPayment';
+import { ADDED_EVENT, CONFIRMED_EVENT, RECEIVED_EVENT, isPaying, listPending, removePending } from '../lib/pendingPayment';
 
 // The "Order confirmed" pop-up on the side. It keeps asking the server about orders that
 // aren't confirmed yet: every 5s for the first 2 minutes, then once a minute.
@@ -11,6 +11,7 @@ export default function OrderConfirmedToast() {
   const { removeFromCart } = useCart();
   const { formatPrice } = useCurrency();
   const [order, setOrder] = useState(null);
+  const [received, setReceived] = useState(false); // "received" rather than "confirmed"
   const lastTry = useRef({});
   const busy = useRef(false);
 
@@ -26,6 +27,7 @@ export default function OrderConfirmedToast() {
         if (!res.success) continue;
         removePending(p.orderId);
         (p.keys || []).forEach(removeFromCart);
+        setReceived(false);
         setOrder(res.order);
         window.dispatchEvent(new CustomEvent(CONFIRMED_EVENT, { detail: res.order.orderNumber }));
       } catch { /* offline: try again later */ }
@@ -48,6 +50,12 @@ export default function OrderConfirmedToast() {
   }, [check]);
 
   useEffect(() => {
+    const show = (e) => { setReceived(true); setOrder(e.detail); };
+    window.addEventListener(RECEIVED_EVENT, show);
+    return () => window.removeEventListener(RECEIVED_EVENT, show);
+  }, []);
+
+  useEffect(() => {
     if (!order) return undefined;
     const hide = setTimeout(() => setOrder(null), 12_000);
     return () => clearTimeout(hide);
@@ -63,9 +71,11 @@ export default function OrderConfirmedToast() {
         </svg>
       </span>
       <div className="flex-1 min-w-0">
-        <p className="text-black font-bold text-sm">Order confirmed</p>
-        <p className="text-gray-500 text-xs mt-0.5">{order.orderNumber} · {formatPrice(order.total)}</p>
-        <Link to="/orders" onClick={() => setOrder(null)} className="text-black text-xs underline underline-offset-2 mt-1.5 inline-block">View my orders</Link>
+        <p className="text-black font-bold text-sm">{received ? 'Order received' : 'Order confirmed'}</p>
+        <p className="text-gray-500 text-xs mt-0.5">{order.orderNumber}{order.shippingPending ? '' : ` · ${formatPrice(order.total)}`}</p>
+        {received
+          ? <p className="text-gray-500 text-xs mt-1.5">Send us your Order ID so we can process it.</p>
+          : <Link to="/orders" onClick={() => setOrder(null)} className="text-black text-xs underline underline-offset-2 mt-1.5 inline-block">View my orders</Link>}
       </div>
       <button type="button" onClick={() => setOrder(null)} aria-label="Close" className="self-start text-gray-400 hover:text-black text-lg leading-none">×</button>
       <style>{`.order-toast { animation: order-toast-in .35s ease; } @keyframes order-toast-in { from { transform: translateX(110%); opacity: 0; } }`}</style>

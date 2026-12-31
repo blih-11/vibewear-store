@@ -4,6 +4,7 @@ const KEY = 'vw_pending_orders';
 const HOURS = { paid: 72, manual: 72 };
 export const CONFIRMED_EVENT = 'vw:order-confirmed';
 export const ADDED_EVENT = 'vw:order-pending';
+export const RECEIVED_EVENT = 'vw:order-received'; // an Order ID was just created (not paid yet)
 
 export function listPending() {
   try {

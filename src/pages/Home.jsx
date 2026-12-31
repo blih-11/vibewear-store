@@ -13,8 +13,9 @@ import CategoryShowcase from '../components/CategoryShowcase';
 import ShopTheLook from '../components/ShopTheLook';
 import BuildYourFitSection from '../components/BuildYourFitSection';
 import { igSliderImages } from '../data/products';
-import { fetchProducts, fetchFits, fetchLooks, fetchInstagramPosts, bookAppointment } from '../lib/api';
+import { fetchProducts, fetchFits, fetchLooks, fetchInstagramPosts, bookAppointment, fetchShopOrder } from '../lib/api';
 import { sortBySection } from '../lib/sectionOrder';
+import { applyShopOrder } from '../lib/shopOrder';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // STORE SHOWCASE PHOTO — edit this path, not StoreShowcase.jsx.
@@ -241,10 +242,13 @@ function BookAppointment() {
 export default function Home() {
   const navigate = useNavigate();
   const [products, setProducts] = useState([]);
-  const [serverLoaded, setServerLoaded] = useState(false);
+  const [productsLoaded, setServerLoaded] = useState(false);
+  const [shopOrder, setShopOrder] = useState(undefined); // shuffles made in admin; undefined until the server answers
+  // Wait for both, so products don't jump around after they appear
+  const serverLoaded = productsLoaded && shopOrder !== undefined;
 
   // Single products ticked into the "Curated For You" section in the admin panel
-  const curatedProducts = sortBySection(products.filter(p => p.category?.includes('curated-for-you')), 'curated-for-you');
+  const curatedSorted = sortBySection(products.filter(p => p.category?.includes('curated-for-you')), 'curated-for-you');
   const [fitBundles, setFitBundles] = useState([]); // admin-curated outfits for "Curated For You"
   const [fitsLoaded, setFitsLoaded] = useState(false);
   const [lookItems, setLookItems] = useState([]); // admin-made looks for "Shop the Look"
@@ -261,6 +265,18 @@ export default function Home() {
       .catch(() => {})
       .finally(() => setServerLoaded(true));
   }, []);
+
+  useEffect(() => {
+    // If the order can't be fetched, show the normal order
+    const giveUp = setTimeout(() => setShopOrder(o => (o === undefined ? null : o)), 6000);
+    fetchShopOrder()
+      .then(d => setShopOrder(d?.success ? d : null))
+      .catch(() => setShopOrder(null));
+    return () => clearTimeout(giveUp);
+  }, []);
+
+  // A section that was shuffled in admin shows in its shuffled order
+  const arranged = (list, section) => applyShopOrder(list, shopOrder?.sections?.[section]);
 
   useEffect(() => {
     fetchFits()
@@ -295,10 +311,12 @@ export default function Home() {
   const newArrivalsRaw = products.filter(p => p.category?.includes('new-arrivals'));
   // Positions set in Admin > Home Sections come first in that order; products without a
   // position lead the list, newest first.
-  const newArrivalsAll = sortBySection(
+  // Shuffled before the cut to 8, so a shuffle also brings different products into view
+  const newArrivalsAll = arranged(sortBySection(
     newArrivalsRaw.length > 0 ? newArrivalsRaw : products.filter(p => p.isNew),
     'new-arrivals'
-  );
+  ), 'new-arrivals');
+  const curatedProducts = arranged(curatedSorted, 'curated-for-you');
 
   const newArrivals = newArrivalsAll.slice(0, SECTION_CAP);
   const newArrivalsOverflow = newArrivalsAll.slice(SECTION_CAP); // the ones bumped off, oldest-of-the-newest first
@@ -312,13 +330,13 @@ export default function Home() {
   const topProductsManual = sortBySection(products.filter(p => p.category?.includes('top-products')), 'top-products');
   const manualIds = new Set(topProductsManual.map(p => p._id));
   const overflowToAdd = newArrivalsOverflow.filter(p => !manualIds.has(p._id));
-  const topProducts = [...topProductsManual, ...overflowToAdd].slice(0, SECTION_CAP);
+  const topProducts = arranged([...topProductsManual, ...overflowToAdd], 'top-products').slice(0, SECTION_CAP);
 
   return (
     <div style={{ background: '#fff', minHeight: '100vh' }}>
       <Seo
         title="Vibewear | Streetwear & Fits Online"
-        description="Shop Vibewear for tees, hoodies, shirts, bottoms, and accessories. Streetwear fits shipped from Lagos, Nigeria. New drops weekly."
+        description="Shop Vibewear for tees, hoodies, shirts, bottoms, and accessories. Streetwear fits shipped from Accra, Ghana. New drops weekly."
         path="/"
       />
 
@@ -355,7 +373,7 @@ export default function Home() {
 
       {/* Curated For You — outfit bundles (Admin > Fits) first, then products in the "Curated For You" section */}
       {(!fitsLoaded || !serverLoaded || fitBundles.length > 0 || curatedProducts.length > 0) && (
-        <FitsShowcase fits={fitBundles} products={curatedProducts} loading={!fitsLoaded || !serverLoaded} title="Curated For You" />
+        <FitsShowcase fits={arranged(fitBundles, 'curated-for-you')} products={curatedProducts} loading={!fitsLoaded || !serverLoaded} title="Curated For You" />
       )}
 
       {/* Second feature banner */}
